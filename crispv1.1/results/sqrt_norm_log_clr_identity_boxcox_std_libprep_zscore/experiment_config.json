@@ -1,13 +1,13 @@
 {
-    "name": "expr1",
-    "short_name": "expr1",
+    "name": "sqrt_norm_log_clr_identity_boxcox_std_libprep_zscore",
+    "short_name": "sqrt_norm_log_clr_identity_boxcox_std_libprep_zscore",
     "verbose": 1,
     "test_val_split": [
         0.1,
         0.1
     ],
     "data_options": {
-        "dataset_fp": "data/expr1.pkl",
+        "dataset_fp": "data/sqrt_norm_log_clr_identity_boxcox_std_libprep_zscore.pkl",
         "subject_keys": "sample",
         "targets": [
             "threshold"
@@ -47,12 +47,8 @@
         "ICP": {
             "seed": 23,
             "batch_size": 8
-        },
-        "NLICP": {
-            "seed": 23,
-            "batch_size": 8
         }
     },
     "use_cloud": false,
-    "results_directory": "/data/jcasalet/NASA/crispv1.1/results/expr1/"
+    "results_directory": "/panfs/ccds02/nobackup/people/jcasalet/crisp/results/sqrt_norm_log_clr_identity_boxcox_std_libprep_zscore/"
 }
