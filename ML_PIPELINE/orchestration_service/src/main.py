@@ -836,7 +836,16 @@ def _run_crisp_step(job: "PipelineJob", request: PipelineRequest, dataset_id: st
             job.emit({"status": "causal",
                       "message": f"Running CRISP ({models}; environments = {causal.environment_column}). "
                                  f"This can take a while...", "progress_percent": 91})
-            df = data_client.get_dataset(dataset_id)
+            try:
+                df = data_client.get_dataset(dataset_id)
+            except Exception as e:
+                code = getattr(e, "code", lambda: None)()
+                detail = getattr(e, "details", lambda: None)() or str(e)
+                return {"success": False, "error": (
+                    f"couldn't fetch the final dataset {dataset_id} from the data service "
+                    f"({getattr(code, 'name', type(e).__name__)}: {detail}). It existed when the models were "
+                    "trained, so the data service most likely restarted during this run and lost its in-memory "
+                    "datasets: check `docker compose ps` / `docker compose logs data_service`, then rerun.")}
             try:
                 df, env_note = _add_environment_column(df, causal.environment_column,
                                                        dataset_chain or [dataset_id], pipeline_id, study_datasets)
