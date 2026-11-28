@@ -27,6 +27,13 @@ logger = logging.getLogger(__name__)
 NASA_FILES_URL = "https://osdr.nasa.gov/osdr/data/osd/files/{osd_id}"
 NASA_DOWNLOAD_URL = "https://osdr.nasa.gov{remote_url}"  # remote_url already has full path
 
+
+class _DatasetNotFound(Exception):
+    def __init__(self, dataset_id):
+        super().__init__(f"Dataset {dataset_id} not found: not in memory and no {dataset_id}.parquet on disk. "
+                         "Datasets made during a run (filtered, converted, transformed) live only in memory, so "
+                         "they are lost if the data service restarts (e.g. after running out of memory).")
+
 class DataServiceImpl(data_service_pb2_grpc.DataServiceServicer):
     """Implementation of DataService gRPC methods"""
     
@@ -1147,8 +1154,7 @@ class DataServiceImpl(data_service_pb2_grpc.DataServiceServicer):
             if dataset_id not in self.datasets:
                 dataset_file = self.dataset_path / f"{dataset_id}.parquet"
                 if not dataset_file.exists():
-                    context.abort(grpc.StatusCode.NOT_FOUND, 
-                                f"Dataset {dataset_id} not found")
+                    raise _DatasetNotFound(dataset_id)
                 
                 df = pd.read_parquet(dataset_file)
                 self.datasets[dataset_id] = df
@@ -1156,9 +1162,12 @@ class DataServiceImpl(data_service_pb2_grpc.DataServiceServicer):
             df = self.datasets[dataset_id]
             return self._build_dataset_info(dataset_id, df)
             
+        except _DatasetNotFound as e:
+            logger.error(f"GetDatasetInfo: {e}")
+            context.abort(grpc.StatusCode.NOT_FOUND, str(e))
         except Exception as e:
             logger.error(f"GetDatasetInfo error: {e}", exc_info=True)
-            context.abort(grpc.StatusCode.INTERNAL, str(e))
+            context.abort(grpc.StatusCode.INTERNAL, f"{type(e).__name__}: {e}")
     
     def GetDataset(self, request, context):
         """Stream dataset back to client"""
@@ -1179,7 +1188,7 @@ class DataServiceImpl(data_service_pb2_grpc.DataServiceServicer):
                 logger.info(f"Looking for file at: {dataset_file}")
                 logger.info(f"File exists: {dataset_file.exists()}")
                 if not dataset_file.exists():
-                    context.abort(grpc.StatusCode.NOT_FOUND, f"Dataset {dataset_id} not found")
+                    raise _DatasetNotFound(dataset_id)
             
                 df = pd.read_parquet(dataset_file)
                 self.datasets[dataset_id] = df
@@ -1215,9 +1224,13 @@ class DataServiceImpl(data_service_pb2_grpc.DataServiceServicer):
         
             logger.info(f"Finished streaming dataset {dataset_id}")
     
+        except _DatasetNotFound as e:
+            # (context.abort inside the try used to be caught below and re-sent as INTERNAL with no message)
+            logger.error(f"GetDataset: {e}")
+            context.abort(grpc.StatusCode.NOT_FOUND, str(e))
         except Exception as e:
             logger.error(f"GetDataset error: {e}", exc_info=True)
-            context.abort(grpc.StatusCode.INTERNAL, str(e)) 
+            context.abort(grpc.StatusCode.INTERNAL, f"{type(e).__name__}: {e}") 
 
     def StreamDataset(self, request, context):
         """Stream dataset (alias for GetDataset)"""

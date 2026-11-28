@@ -35,7 +35,7 @@ from sklearn.base import clone
 logger = logging.getLogger(__name__)
 
 SCORINGS = ("accuracy", "brier")
-MAX_STACK_VALUES = 20_000_000          # rows x genes per prediction call (~160 MB of float64)
+MAX_STACK_VALUES = 5_000_000           # rows x genes per prediction call (~40 MB of float64 per worker)
 
 
 def _score(model, X: pd.DataFrame, y: np.ndarray, scoring: str, classes: np.ndarray) -> np.ndarray:
@@ -121,7 +121,10 @@ def permutation_test(model, X_train: pd.DataFrame, y_train, X_test: pd.DataFrame
     rng = np.random.default_rng(random_state)
     observed = permutation_importances(model, X_test, y_test, n_repeats, rng, scoring)
 
-    n_jobs = n_jobs if n_jobs is not None else int(os.environ.get("FI_PERM_N_JOBS", "-1"))
+    # Worker processes each hold a copy of the data and a model, so their number is capped (FI_PERM_N_JOBS,
+    # default 4; -1 = all cores). All cores on a big machine can exhaust Docker's memory and get other
+    # services killed.
+    n_jobs = n_jobs if n_jobs is not None else int(os.environ.get("FI_PERM_N_JOBS", "4"))
     y_all = np.concatenate([y_train, y_test])
     seeds = np.random.SeedSequence(random_state).spawn(n_permutations)
     seeds = [int(s.generate_state(1)[0]) for s in seeds]
