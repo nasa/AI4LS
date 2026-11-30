@@ -11,6 +11,8 @@ services:
       - CRISP_MAX_CONCURRENT=1
     volumes:
       - ./causal_service/results:/app/results     # per-run CRISP inputs, logs, PDFs (optional)
+    networks:
+      - ml-pipeline-network
     mem_limit: 12g                                # adjust to the machine
     restart: unless-stopped
   
