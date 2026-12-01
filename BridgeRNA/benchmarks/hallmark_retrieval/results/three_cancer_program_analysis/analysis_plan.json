@@ -1,0 +1,16 @@
+{
+  "primary_cases": [
+    "BRCA",
+    "LUAD",
+    "HNSC"
+  ],
+  "contrasting_case_rule": "Largest mean raw cosine distance to the other 31 cancer centroid profiles, among candidates outside the three primary cases; ties broken alphabetically.",
+  "selection_status": "Exploratory data-derived case selection, not an independently selected validation panel.",
+  "raw_contribution": "unit(query)[j] * unit(hit)[j]; exact signed cosine decomposition",
+  "specificity_contribution": "(unit(query)[j] - mean(unit(other 31 cancer centroids))[j]) * unit(hit)[j]",
+  "specificity_endpoint": "own query cosine minus equally weighted mean cosine to the other 31 centroids; descriptive and selection-conditioned",
+  "generic_profile": "Equally weighted raw mean of 32 cancer centroids, subsequently normalized for cosine",
+  "example_selection": "Per case: first two ranked same-cancer-associated and other-cancer-associated hits, plus first nonmalignant/experimental hit if present. Never select on attribution patterns.",
+  "metadata_groups": "Literal descriptions only; numeric histology codes not decoded; uncertain site/subtype retained as related/ambiguous.",
+  "original_top100_ranks_changed": false
+}

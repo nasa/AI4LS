@@ -1,0 +1,17 @@
+Task,Model,Mean_AUROC,Source
+GO,Bridge E0,0.5177345946414421,Local adaptation
+GO,BulkFormer-50M static,0.6961232127269071,Local adaptation
+GO,BulkFormer-147M static,0.7145516837273883,Local adaptation
+GO,Bridge E1,0.7722056568261634,Local adaptation
+GO,Bridge E2,0.7811370673092847,Local adaptation
+GO,GENE2VEC,0.7250063596776426,Published Zhong intersection
+GO,TCGA-EMBEDDING,0.7126255790476295,Published Zhong intersection
+GO,FROGS-ARCHS4,0.6993287019012324,Published Zhong intersection
+OMIM,Bridge E0,0.4891240408445398,Local adaptation
+OMIM,BulkFormer-50M static,0.6539947496396342,Local adaptation
+OMIM,BulkFormer-147M static,0.6405814136851621,Local adaptation
+OMIM,Bridge E1,0.7354328910401389,Local adaptation
+OMIM,Bridge E2,0.7596436766344037,Local adaptation
+OMIM,GENE2VEC,0.6593392127193264,Published Zhong intersection
+OMIM,TCGA-EMBEDDING,0.6681680572701608,Published Zhong intersection
+OMIM,FROGS-ARCHS4,0.6831384322976071,Published Zhong intersection

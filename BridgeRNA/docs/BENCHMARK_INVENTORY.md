@@ -1,25 +1,12 @@
-# Evaluation selection
+# Benchmark inventory
 
-The source benchmark collection covers imputation, representation analysis,
-tissue/cancer classification, cross-species epilepsy, Hallmark retrieval,
-gene-function prediction, drug discovery/response and survival, among others.
-Most pipelines resolve development-only cohorts, pretrained third-party models,
-large cached arrays or agent worktree paths. Copying them wholesale would create
-a package that appears reproducible but cannot run outside that environment.
+All 11 primary benchmark directories are included. See `benchmarks/README.md`
+for their questions, `benchmarks/validation.json` for execution status and
+`benchmark_source_manifest.csv` for source/destination hashes.
 
-This candidate includes:
-
-- The unchanged shared masking/scoring/reconstruction helpers used by source benchmarks.
-- A portable evaluator on an explicitly supplied cohort, with per-sample and seed
-  results, masks/predictions and provenance. It does not recreate historical masks.
-- The exact development imputation configuration as a protocol reference.
-- Sample embeddings and a frozen-backbone task head as supported building blocks.
-- A frozen Hallmark-head application utility; the head is in external model staging.
-- Optional full-checkpoint parity tests against separately supplied original sources.
-
-Not included or claimed reproduced: exact paper cohorts/manifests, all benchmark
-figures, raw training/test data, comparator weights, expression-baseline statistics,
-survival outcomes or metadata-derived disease labels. Those need explicit approved
-release datasets and protocol-specific portable adapters before a full paper
-reproduction can be promised. The evaluator and synthetic examples establish
-software operation, not scientific performance.
+Reports execute from compact saved evidence. Analysis scripts retain the scientific
+computations with paths and imports adapted to this package; full-cohort inference,
+training and statistical recomputation require the external inputs documented in
+each INPUTS.md. Compilation/resource checks do not substitute for those full runs.
+Raw expression matrices, checkpoints, embedding arrays, full metadata dumps,
+presentation assets and internal manuscript/review notes are excluded.

@@ -1,0 +1,22 @@
+{
+  "sources": {
+    "figures/bridge_oof_ic50_regression_values.csv.gz": "07d19ac23dd4f8732e4db3606f21ecb66c555a93da470fc9a858af5153619d47",
+    "data/tables/per_drug_metrics.csv": "7793fc6e9334f6c924b5cfbde4f0f714f6251550cfeca951f846d1a5e00c0805"
+  },
+  "panels": {
+    "a": "All 212299 measured responses against held-out predictions; natural-log IC50 relative to 1 micromolar; no additional transformation or subsampling.",
+    "b": "Histogram of all 355 within-screen Pearson correlations; 40 bins of width 0.05 over [-1,1]."
+  },
+  "all_point_pearson": 0.8876213410287014,
+  "mean_within_screen_pearson": 0.4484621960302474,
+  "background": "white; dark text",
+  "font": "external_assets",
+  "font_pt": 7.5,
+  "title_font_pt": 8.5,
+  "title_weight": "normal",
+  "width_mm": 183,
+  "height_mm": 90,
+  "png_dpi": 600,
+  "point_layer": "Rasterized at 600 dpi in PDF/SVG; axes/text remain vector.",
+  "layout": "Side-by-side manuscript panels; regular-weight Arial headings."
+}

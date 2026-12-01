@@ -1,21 +1,33 @@
-# Portable imputation audit
+# Gene expression imputation
 
-Use `python benchmarks/imputation/evaluate.py --help`. Supply a prepared natural
-log1p(TPM) NumPy matrix plus exact gene and sample JSON manifests. Each prediction
-is evaluated only at masked positions. Results include per-sample, per-seed and
-aggregate Pearson/Spearman/MSE, exact masks/predictions and provenance. Constant
-predictions produce undefined correlation (NaN), not a forced zero.
+Masked-expression reconstruction across six masking ratios and three seeds, compared with training-derived baselines and model comparators.
 
-`published_protocol.json` is the copied historical configuration: 1,000 TCGA
-primary tumors; mask ratios 0.15/0.30/0.50/0.70/0.90/1.00; seeds 0/1/2. The portable
-evaluator uses its own explicit sample-order RNG protocol and is NOT a drop-in
-reproduction of the historical specimen-hashed masks or third-party model adapters.
-Reproducing paper values additionally needs the exact approved sample manifest,
-HGNC crosswalk, preprocessing denominator, comparator implementations/checkpoints,
-and frozen predictions. These external assets are not redistributed or assumed
-approved. Native-vocabulary results have different target universes and scales;
-their MSE values do not establish a like-for-like cross-model comparison.
+## Report
 
-Optional training means must be per gene, derived from a separately declared
-training cohort using the same preprocessing. Never compute a baseline from the
-masked test truth. The evaluator saves unrounded values and does no model fitting.
+Open [imputation.ipynb](imputation.ipynb) to inspect the saved results. The notebook
+uses included tables and figures; no model training, inference or network access
+is required.
+
+From the BridgeRNA project directory:
+
+```bash
+python -m pip install -e ".[benchmarks]"
+python benchmarks/run_reports.py --benchmark imputation
+```
+
+## Files
+
+- `imputation.ipynb`: scientific question, methods, results and limitations.
+- `data/` and/or `results/`: saved numerical evidence and provenance.
+- `figures/`: report figures.
+- `pipeline/`: analysis and figure-generation code.
+
+Full analysis inputs and dependencies are documented in `INPUTS.md`. Raw expression,
+model weights, embedding stores and downloaded resources are supplied separately.
+
+## Interpretation
+
+Native-vocabulary comparisons use different target universes. Correlation can be undefined for constant predictions; MSE is not a matched-target comparison.
+
+For a new prepared cohort, run `python benchmarks/imputation/evaluate.py --help`.
+This evaluator saves exact masks/predictions and masked-only per-sample metrics.

@@ -13,8 +13,8 @@
 - Output shapes: reconstruction `[1, 15165]`, embeddings `[1, 512]`.
 - Exact source TPM arithmetic on identical float32 inputs; canonical order and
   resource identity; explicit missingness and preservation of observed entries.
-- 14 tests passed across the full model/input suite (12) and isolated Hub-loading
-  contract suite (2), including real GPU downstream-head device placement.
+- 16 tests passed, including full model/input checks, Hub-loading contracts,
+  GPU downstream-head device placement and benchmark resource resolution.
 - Four runnable examples: loading, imputation, embeddings and one synthetic
   downstream head-training step, with no backbone gradients.
 - CSV preprocessing and one-sample/one-seed/one-ratio portable evaluator smoke run.
@@ -49,10 +49,11 @@ dtypes; the final comparison uses identical float32 inputs and matches exactly.
   files and immutable revision are not confirmed. Snapshot arguments and local
   bundle validation are tested without network access; hosted artifact access is
   still a publication-time check.
-- No historical distributed pretraining, expensive benchmark rerun or training on
+- No distributed pretraining, expensive benchmark recomputation or training on
   biological cohorts. The continued-training recipe is import/CLI validated only.
-- No claim of full paper reproduction: exact cohorts, historical masks, comparator
-  weights and approved external datasets are excluded. See BENCHMARK_INVENTORY.md.
+- All 11 benchmark reports execute from included evidence. Full pipeline
+  recomputation requires external data/model assets and was not run. See
+  BENCHMARK_VALIDATION.md and benchmarks/validation.json for detailed status.
 - Synthetic tests verify software/numerical compatibility, not biological accuracy,
   clinical suitability or pretraining study independence.
 - Source/model licenses, annotation redistribution, citations and NASA release

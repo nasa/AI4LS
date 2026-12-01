@@ -1,0 +1,8 @@
+{
+  "status": "passed",
+  "forest_values": "All primary 96 rows/head and 32 BRIDGE rows match factorial source including confidence interval endpoints.",
+  "notebook": "Executed; no errors; embedded images match exports.",
+  "source_artifacts": "All original evidence hashes unchanged.",
+  "primary_head": "Cox MLP [512,256]",
+  "secondary_head": "Linear Cox"
+}

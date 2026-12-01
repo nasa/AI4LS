@@ -13,7 +13,8 @@ extracts sample embeddings and supports frozen-backbone prediction heads.
 Includes installation metadata, downloadable-weight loading for the planned
 Hugging Face bundle, synthetic examples/notebook, a portable imputation evaluator,
 a continued-training recipe, source migration manifests, supplied authors and release review docs.
-Initial scope is inference and downstream use; full paper reproduction is excluded.
+Includes the benchmark reports, saved evidence and analysis pipelines; large
+external inputs are documented separately.
 Weights and optimizer states are not included in Git. Historical cohort data,
 worktree caches, third-party model trees and unapproved figures/reports are excluded.
 
@@ -37,7 +38,7 @@ git add -- BridgeRNA
 git diff --cached --check
 git diff --cached --stat
 git diff --cached --name-only
-# Confirm that every staged path belongs to BridgeRNA before committing.
+# Confirm staged paths include only BridgeRNA and the authorized BIOFM removal.
 git commit -m "Add BridgeRNA release package"
 git push -u origin bridgerna-release
 gh pr create --repo nasa/AI4LS --base main --head bridgerna-release \

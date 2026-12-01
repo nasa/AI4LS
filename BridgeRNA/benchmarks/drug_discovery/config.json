@@ -1,0 +1,17 @@
+{
+  "benchmark_version": "phase2-v1",
+  "seed": 20260921,
+  "ig_steps": 16,
+  "module_sizes": [100, 250, 500, 750, 1000],
+  "primary_module_size": 500,
+  "primary_min_drug_targets": 3,
+  "drug_target_threshold_sensitivity": [2, 5],
+  "permutation_replicates": 1000,
+  "random_module_replicates": 1000,
+  "checkpoint": "external_assets/model/r7hnr92k/best_model.pt",
+  "checkpoint_config": "external_assets/model/r7hnr92k/config.json",
+  "canonical_genes": "external_assets/data/ensembl/canonical_genes.csv",
+  "hgnc": "external_assets/data/annotations/hgnc/hgnc_complete_set_2026-08-27.tsv",
+  "gene_lengths": "external_assets/data/gencode/gencode_v49_gene_exon_lengths.csv",
+  "archs4_splits": "external_assets/data/archs4/training/sample_split"
+}

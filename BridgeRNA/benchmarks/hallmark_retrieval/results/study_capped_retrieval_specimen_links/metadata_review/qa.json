@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "hit_rows": 400,
+  "unique_gsm": 397,
+  "all_rows_have_decisions_and_source_evidence": true,
+  "all_source_record_hashes_match": true,
+  "summary_counts_sum_to_100_per_query": true,
+  "shared_gsm_annotations_consistent": true,
+  "ranks_scores_groups_unchanged": true,
+  "raw_source_files_unchanged": true,
+  "semantic_correction_checks_passed": true,
+  "unknown_disease_hit_rows": 3,
+  "unknown_material_hit_rows": 6
+}

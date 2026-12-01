@@ -1,0 +1,28 @@
+{
+  "seed": 42,
+  "top_k": [1, 5, 10, 25, 50, 100],
+  "query_batch_size": 128,
+  "primary_methods": ["bridge512_cosine", "hallmark50_cosine"],
+  "hallmark_sensitivity": ["raw", "centered", "standardized"],
+  "expression_baseline": {
+    "scope": "cancer_centroids_only_on_existing_40000_sample_canonical_cache",
+    "metric": "cosine",
+    "normalization": "natural_log1p_tpm"
+  },
+  "paths": {
+    "archs4_embedding_dir": "external_assets/embeddings/archs4",
+    "archs4_sample_manifest": "external_assets/data/manifests/sample_manifest.parquet",
+    "archs4_metadata": "external_assets/data/manifests/archs4_sample_metadata_v2.5.parquet",
+    "tcga_embeddings": "../bridge_hallmark_representation/work/tcga_embeddings.npy",
+    "tcga_manifest": "../bridge_hallmark_representation/results/tcga_sample_manifest.parquet",
+    "tcga_expression": "external_assets/benchmarks/tcga_downstream/work/ours_log1p_tpm.npy",
+    "frozen_hallmark_head": "../bridge_hallmark_representation/results/frozen_gtex_hallmark_probe.npz",
+    "frozen_hallmark_order": "../bridge_hallmark_representation/results/frozen_hallmark_order.csv",
+    "frozen_system_manifest": "../bridge_hallmark_representation/results/frozen_pathway_system_manifest.json",
+    "canonical_genes": "external_assets/data/ensembl/canonical_genes.csv",
+    "bridge_checkpoint": "external_assets/model/r7hnr92k/best_model.pt",
+    "bridge_config": "external_assets/model/r7hnr92k/config.json",
+    "expression_cache": "external_assets/benchmarks/cross_species_exercise_response/work/hallmark_readout/archs4_log1p_tpm.float32.mmap",
+    "expression_cache_manifest": "external_assets/benchmarks/cross_species_exercise_response/results/hallmark_readout/sample_manifest.parquet"
+  }
+}

@@ -7,7 +7,7 @@
   "staging_outside_git": true,
   "checkpoint_files_in_Git_project": 0,
   "private_paths_or_secret_patterns_found": 0,
-  "max_selected_file_bytes": 1688530,
+  "max_selected_file_bytes": 7675659,
   "files_staged_by_this_task": 0,
   "public_operations_performed": false,
   "file_scan_scope": "All selected UTF-8 files; pattern scan, not formal security certification",
@@ -15,5 +15,10 @@
   "subsequent_BIOFM_removal": {
     "explicitly_authorized": true,
     "tracked_files": 40
-  }
+  },
+  "benchmark_reports": 11,
+  "benchmark_reports_executed": 11,
+  "benchmark_numeric_tables_matched": 303,
+  "pipeline_files_compiled": 225,
+  "benchmark_publication_scan": "No weights, raw expression matrices, large arrays, private paths or secret patterns in selected files"
 }

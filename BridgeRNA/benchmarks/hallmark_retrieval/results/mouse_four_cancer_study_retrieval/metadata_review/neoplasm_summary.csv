@@ -1,0 +1,5 @@
+query_cancer,Explicit neoplastic material,No neoplasm described in selected material,Oncogene-engineered/disease-model cells,Tumor context unresolved,Tumor-associated non-neoplastic cells
+BRCA,3,96,0,0,1
+HNSC,0,97,3,0,0
+LGG,0,99,0,0,1
+LUAD,4,88,1,2,5

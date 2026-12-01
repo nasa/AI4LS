@@ -1,0 +1,5 @@
+query_cancer,hits,unique_gsm,own_centroid_rank1_count,own_centroid_top3_count,median_own_centroid_rank,median_own_minus_mean_other31_cosine,median_own_minus_generic_cosine,median_shared_low_positive_mass_fraction,median_top5_positive_mass_fraction,recorded_series_groups,same-cancer-associated_count,other-cancer-associated_count,nonmalignant/experimental_count,related/ambiguous_count
+BRCA,100,100,88,95,1.0,0.32398907910974606,0.09786266685082973,0.1348345652447926,0.6345679805286402,30,83,7,2,8
+HNSC,100,100,63,96,1.0,0.3499027717063714,0.11966175351876168,0.07472156319889571,0.49429374656741054,35,31,40,8,21
+LGG,100,100,100,100,1.0,0.8368445168922634,0.7556618106474657,0.771769250752377,0.4812853385167662,13,86,8,1,5
+LUAD,100,100,75,97,1.0,0.3538576434434107,0.13573468044488884,0.07470466968286138,0.4854980628349619,35,35,39,3,23

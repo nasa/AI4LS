@@ -1,0 +1,5 @@
+query_cancer,Cultured/ex-vivo-stimulated primary cells,Engineered hematopoietic/myeloid model,Immune cell-line/model,Myeloid/hematopoietic preparation,Primary neoplastic hematopoietic material,Primary tissue/directly isolated cells,Subcellular/RNA-fraction preparation
+BRCA,0,0,5,91,3,1,0
+HNSC,0,3,3,94,0,0,0
+LGG,5,0,0,0,0,93,2
+LUAD,0,1,0,85,4,10,0

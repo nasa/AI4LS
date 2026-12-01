@@ -2,7 +2,7 @@
 
 ## Decisions recorded
 
-- [x] Initial scope: inference, imputation, embeddings and downstream examples.
+- [x] Scope: inference, imputation, embeddings, downstream examples and the benchmark suite.
 - [x] Keep exact model behavior and checkpoint compatibility; numerical parity validated.
 - [x] Keep weights outside Git in a separate local Hugging Face staging directory.
 - [x] Include compact vocabulary, ortholog and length resources for reproducibility,
@@ -35,6 +35,6 @@ Existing approvals can be cited if the release owner confirms their coverage.
 - After approved model upload, validate live Hub access and pin the final revision.
 - Other dependency versions, platforms and GPUs are not exhaustively validated.
 
-Full historical paper reproduction, additional cohort releases and scientific
-figures/reports are outside this initial release scope, not prerequisites for it.
+Benchmark reports, saved evidence and analysis pipelines are included. Full
+recomputation additionally requires the separately supplied data/model assets.
 No automatic push, PR, merge or upload is authorized by these local preparations.

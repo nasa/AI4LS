@@ -1,0 +1,6 @@
+Task,BridgeRNA representation / operation,BridgeRNA AUROC,Best published bulk comparator / operation,Comparator AUROC
+GO,Bridge E1 (zero-expression input),0.772 ± 0.074,Gene2vec,0.725 ± 0.116
+OMIM,Bridge E1 (zero-expression input),0.735 ± 0.138,FRoGS-ARCHS4,0.683 ± 0.133
+Synthetic lethal,Bridge E1 (zero-expression input) (product),0.707 ± 0.122,TCGA embedding (product),0.685 ± 0.093
+TF-target,Bridge E1 (zero-expression input) (concat),0.670 ± 0.040,FRoGS-ARCHS4 (concat),0.552 ± 0.009
+Negative genetic,Bridge E1 (zero-expression input) (concat),0.566 ± 0.040,FRoGS-ARCHS4 (sum),0.570 ± 0.038

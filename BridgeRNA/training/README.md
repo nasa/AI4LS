@@ -1,16 +1,16 @@
-# Training scope
+# Continued masked-reconstruction training
 
-The release exposes the exact checkpoint architecture and a minimal continued
-masked-reconstruction training recipe (`masked_reconstruction.py --help`).
-It uses 15% exact-count masking, -10 tokens and MSE only at masked positions.
-Study groups must be disjoint. The recipe is newly adapted from the source
-objective, not a reproduction of the original distributed training run.
+Run `python training/masked_reconstruction.py --help` for arguments. Supply
+natural `log1p(TPM)` training and validation matrices, the canonical gene manifest,
+and disjoint study-group manifests.
 
-The original configuration records 640,000 training and 160,000 validation
-samples, 20 epochs, AdamW learning rate 1e-4 and a 45,593,601-parameter model.
-These are run metadata, not a newly audited claim of study-disjoint pretraining.
-The historical distributed/streaming loaders, dataset shards, tracking clients,
-and scheduler launch scripts were excluded because they rely on private layouts
-and legacy imports. `configs/training.json` records selected historical settings.
-No training is required for inference. For downstream predictions, start with
-`examples/fine_tuning.py`: it fits a linear head while freezing the backbone.
+The recipe uses 15% random gene masking, a −10 mask token and MSE at masked
+positions. It optimizes all backbone parameters with AdamW (learning rate 1e-4,
+no weight decay), batch size 1 and gradient clipping at 1. Validation uses fixed
+masks, and the checkpoint with the lowest validation loss is saved. Set the seed,
+epoch count and output directory explicitly. Mixed precision and a learning-rate
+scheduler are not enabled.
+
+For downstream prediction with a frozen backbone, use
+`examples/train_prediction_head.py`. It demonstrates one head-training step on
+synthetic inputs. Replace these with your labelled data and study-disjoint splits.
