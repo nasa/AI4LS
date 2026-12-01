@@ -8,7 +8,8 @@
 - [x] Include compact vocabulary, ortholog and length resources for reproducibility,
   subject to confirming their existing redistribution terms and attribution.
 - [x] Use the author order and affiliations supplied by the project lead (AUTHORS.md).
-- [x] Attribute development to NASA Ames and support to NASA BPS.
+- [x] Funding confirmed by the project lead: NASA's Biological and Physical
+  Sciences Division (BPS); development at NASA Ames Research Center.
 - [x] Stable Python 3.11.18 / RTX 3090 validation completed; see VALIDATION.md.
 
 ## Confirm through the existing model-release workflow
