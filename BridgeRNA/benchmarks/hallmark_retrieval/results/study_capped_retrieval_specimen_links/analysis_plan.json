@@ -1,0 +1,58 @@
+{
+  "queries": [
+    "BRCA",
+    "LUAD",
+    "HNSC",
+    "LGG"
+  ],
+  "reference": "Frozen 510709 human ARCHS4 reference; all original training/validation/unseen splits retained",
+  "ranking": "Descending raw cosine of frozen 50-Hallmark vectors and original cancer centroids; ties by database matrix_row",
+  "eligibility": "Finite nonzero score vector and at least one GSE membership",
+  "study_constraint": "One sample per connected component of all-reference co-GSM GSE assignments and explicit GEO SubSeries/SuperSeries relationships discovered from selected GSEs and recursively linked records; also union studies connected by explicit ARCHS4 sample-level reanalysis relationships across the complete human H5 metadata",
+  "selection": "Greedy descending sample ranking, retain first sample from each component until 100; repeat after relationship expansion until stable",
+  "not_grouping_on": "Disease, institution, publication, or affiliation links",
+  "metadata_categories": "Existing literal metadata rules applied unchanged; not clinical adjudication",
+  "limitations": [
+    "Not fully independent patients or studies; hidden cross-accession duplicates can remain",
+    "Hierarchy not exhaustively fetched for every unselected GSE",
+    "Similarity is selection-conditioned; no held-out biological validation",
+    "Newly selected hits are not automatically covered by the earlier full sample-identity audit"
+  ],
+  "sample_reanalysis_metadata": {
+    "path": "external_assets/data/archs4/human_gene_v2.5.h5",
+    "fields": [
+      "geo_accession",
+      "series_id",
+      "relation"
+    ],
+    "ordered_metadata_sha256": "ec8ad8abcc22a13dbdd6fcd29cb7747d3055c41cc3efd1849fbd74de79dc884b",
+    "records": 888821,
+    "explicit_directed_links": 5743
+  },
+  "reviewed_specimen_link": {
+    "gsm_a": "GSM5929673",
+    "gsm_b": "GSM6559656",
+    "shared_specimen_label": "BC.97359",
+    "shared_count_header_identifier": "CUAC1437_human",
+    "rule": "Conservative reviewed specimen link: same specimen identifier plus exactly identical count vectors in stored row order",
+    "gene_mapping_limit": "Gene identifier namespaces differ; no exhaustive symbol-to-Entrez mapping is asserted",
+    "sources": [
+      {
+        "gsm": "GSM5929673",
+        "url": "https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM5929nnn/GSM5929673/suppl/GSM5929673_CUAC1437_counts.txt.gz",
+        "compressed_file_sha256": "8ed03169928c8c69599e1918b4c6c1cc4397aa0f119aacf56e1bc47c1d99f12f",
+        "count_rows": 23191,
+        "ordered_counts_sha256": "00be161dea4f34450b7c576145f6e72b18ab3978a880ecdf709010dcc1531955",
+        "gene_id_namespace": "symbols"
+      },
+      {
+        "gsm": "GSM6559656",
+        "url": "https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM6559nnn/GSM6559656/suppl/GSM6559656_CUAC1437_counts.txt.gz",
+        "compressed_file_sha256": "046b1187c6ccfd4057617f14bf332f849fab3320f531e7c3519993ff04e91bcd",
+        "count_rows": 23191,
+        "ordered_counts_sha256": "00be161dea4f34450b7c576145f6e72b18ab3978a880ecdf709010dcc1531955",
+        "gene_id_namespace": "Entrez IDs"
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "source": "data/pair_outer_fold_results.csv",
+  "source_sha256": "aadbc3b3c7241cb22a06c3ed4cfaca2c3b964778bd62a1d16f713bc7c38d75d5",
+  "local_conditions": 27,
+  "source_fold_rows": 81,
+  "operations_by_task": {
+    "SL": "product",
+    "TF": "concat",
+    "NG": "concat"
+  },
+  "operation_selection": "Highest observed E1 mean AUROC, same operation used for E2; descriptive selection, not independently validated.",
+  "error_bars": "Sample SD across three outer folds, not confidence intervals.",
+  "validation": "All aggregate metrics match frozen expected summaries to absolute tolerance 1e-12."
+}

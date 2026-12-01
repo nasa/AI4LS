@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "original_ranks_and_similarities_unchanged": true,
+  "original_profiles_reproduced": true,
+  "within_query_hit_weights_sum_to_one": true,
+  "within_query_study_weights_equal": true,
+  "weighted_mean_matches_equal_mean_of_study_means_atol": 1e-12,
+  "representatives_selected_by_original_rank_only": true,
+  "hit_rows": 400,
+  "study_group_counts": {
+    "BRCA": 30,
+    "LUAD": 35,
+    "HNSC": 35,
+    "LGG": 13
+  }
+}

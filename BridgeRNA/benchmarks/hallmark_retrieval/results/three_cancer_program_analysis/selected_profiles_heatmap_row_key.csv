@@ -1,0 +1,25 @@
+label,query_cancer,gsm,metadata_group
+BRCA query,BRCA,QUERY,query
+GSM8042724 (BRCA #1),BRCA,GSM8042724,same-cancer-associated
+GSM4495398 (BRCA #2),BRCA,GSM4495398,same-cancer-associated
+GSM4113923 (BRCA #38),BRCA,GSM4113923,other-cancer-associated
+GSM6613944 (BRCA #54),BRCA,GSM6613944,other-cancer-associated
+GSM7416157 (BRCA #23),BRCA,GSM7416157,nonmalignant/experimental
+LUAD query,LUAD,QUERY,query
+GSM5081817 (LUAD #1),LUAD,GSM5081817,same-cancer-associated
+GSM3405985 (LUAD #6),LUAD,GSM3405985,same-cancer-associated
+GSM5482393 (LUAD #4),LUAD,GSM5482393,other-cancer-associated
+GSM5482396 (LUAD #7),LUAD,GSM5482396,other-cancer-associated
+GSM3501851 (LUAD #46),LUAD,GSM3501851,nonmalignant/experimental
+HNSC query,HNSC,QUERY,query
+GSM5430048 (HNSC #1),HNSC,GSM5430048,same-cancer-associated
+GSM6792066 (HNSC #2),HNSC,GSM6792066,same-cancer-associated
+GSM4587907 (HNSC #10),HNSC,GSM4587907,other-cancer-associated
+GSM4285027 (HNSC #12),HNSC,GSM4285027,other-cancer-associated
+GSM6792060 (HNSC #39),HNSC,GSM6792060,nonmalignant/experimental
+LGG query,LGG,QUERY,query
+GSM1186017 (LGG #1),LGG,GSM1186017,same-cancer-associated
+GSM1185966 (LGG #2),LGG,GSM1185966,same-cancer-associated
+GSM7333294 (LGG #7),LGG,GSM7333294,other-cancer-associated
+GSM2053750 (LGG #22),LGG,GSM2053750,other-cancer-associated
+GSM4323025 (LGG #76),LGG,GSM4323025,nonmalignant/experimental

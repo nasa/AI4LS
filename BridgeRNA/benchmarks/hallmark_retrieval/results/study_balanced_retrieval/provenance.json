@@ -1,0 +1,39 @@
+{
+  "created_utc": "2026-11-14T03:23:01.052637+00:00",
+  "script_sha256": "97a77cf174df07f786b16ed9fde40989d95a453a5e0c682d6c3436302dfe83fe",
+  "input_sha256": {
+    "results/four_cancer_hit_audit/all_hits.csv": "eefe50e9270749b4972cc00f3fd189b24909586d67f64b8aa12151288a9bf61f",
+    "results/four_cancer_hit_audit/geo_studies.csv": "f441ef54f19ce362311c8d4e54bdde8a231e7e78d3f8b59256bf796f70070c2e",
+    "results/four_cancer_hit_audit/possible_repeated_specimens.csv": "5a96bad06ea908eea904a5fc5c9d398187ade4179d484bd0df79905f95e83a56",
+    "data/tcga_centroid_hallmark_profiles.csv": "17242b96d4c7422cd3f0cd15dddf6bb5e78b782f40a8e5288b7db41305b4967c",
+    "research_archive/tcga_archs4_state_retrieval/work/archs4_hallmark_scores.float32.npy": "77b0bd7ae28d088a831428c8365807464f58a692b54cafce0e98d809bd00ca4f",
+    "research_archive/tcga_archs4_state_retrieval/results/archs4_query_database_manifest.parquet": "fb58a44a3f3ca4f8528fa9d30da3526fef2076a9425a8f863c8eceeb74b846e2"
+  },
+  "plan": {
+    "cases": [
+      "BRCA",
+      "LUAD",
+      "HNSC",
+      "LGG"
+    ],
+    "scope": "Reweight existing frozen top-100 hits; do not retrieve new samples or change ranks.",
+    "grouping": "Connected components of GSEs co-assigned to a GSM and explicit GEO SubSeries/SuperSeries relations. Unsampled linked parent/child nodes may join components.",
+    "not_grouping_on": "Disease, pathway scores, affiliation links, shared publications, or mere similarity.",
+    "primary_weight": "For query with M linked study groups and n_g retrieved hits in group g, each hit gets 1/(M*n_g). Average raw 50-score profiles; no within-group L2 normalization.",
+    "reference": "Original 100-hit arithmetic mean, each hit weight 1/100.",
+    "representative_sensitivity": "Highest-ranked saved hit in each linked study group, equal group weight. No replacement from outside the top 100.",
+    "evaluation": "Pearson/Spearman across the same 50 Hallmark coordinates and cosine of query versus each aggregate profile; descriptive, not independent validation.",
+    "repeated_material": "Retain and flag audit duplicate-person/specimen candidates. Study balancing does not deduplicate donors or prove cohort independence.",
+    "uncertainty": "No confidence intervals or p-values; groups can overlap biologically and are selected by retrieval."
+  },
+  "retrieval_rerun": false,
+  "inference_rerun": false,
+  "original_results_overwritten": false,
+  "limitations": [
+    "Study-linked components are operational grouping units, not proven independent biological cohorts.",
+    "Equal-study weighting acts only within the original top 100; it cannot introduce studies absent from those hits.",
+    "Patient/specimen repetitions and training-reference exposure remain; see the four-case audit.",
+    "Concordance remains conditioned on selection by these same predicted profiles.",
+    "No independent expression validation, pathway-activation inference, confidence intervals, or statistical superiority claims."
+  ]
+}

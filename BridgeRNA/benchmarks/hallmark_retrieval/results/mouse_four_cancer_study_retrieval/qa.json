@@ -1,0 +1,28 @@
+{
+  "status": "passed",
+  "mouse_only": true,
+  "query_cases": [
+    "BRCA",
+    "LUAD",
+    "HNSC",
+    "LGG"
+  ],
+  "unique_gsm_per_query": {
+    "BRCA": 100,
+    "HNSC": 100,
+    "LGG": 100,
+    "LUAD": 100
+  },
+  "unique_linked_study_groups_per_query": {
+    "BRCA": 100,
+    "HNSC": 100,
+    "LGG": 100,
+    "LUAD": 100
+  },
+  "recorded_reanalysis_conflicts": 0,
+  "human_reference_results_modified": false,
+  "query_unchanged": true,
+  "head_cache_parity_passed": true,
+  "cache_sample_order_verified": true,
+  "selection_stable": true
+}

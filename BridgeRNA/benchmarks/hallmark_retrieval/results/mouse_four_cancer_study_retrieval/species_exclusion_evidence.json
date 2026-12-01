@@ -1,0 +1,19 @@
+{
+  "excluded_gses": [
+    "GSE208349"
+  ],
+  "rule": "Conservative exclusion of human-origin provenance conflicts despite recorded Mus musculus tags",
+  "known_evidence": {
+    "GSE208349": {
+      "flagged_gsm": "GSM6341683",
+      "sample_description": "20210513_RNAseq_hg38_n8.gene_count_matrix",
+      "study_design": "Tmem from 4 donors stimulated and sorted; summary describes humanized mice and patient specimens",
+      "reason": "Selected donor PBMC sample and hg38 processing indicate human-cell origin; mouse species tag is not sufficient"
+    }
+  },
+  "source_cache_sha256": {
+    "GSE208349": "7775dd5bf070f39d38dc87c96b77a80984c0c539029141d1c1bd123c83275995",
+    "GSM6341683": "7f1862fc9c38479d15b4804258685cf68a6a1dcb0c035bd10bb713ae78cc013a"
+  },
+  "excluded_reference_rows": 10
+}

@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "hit_rows": 400,
+  "unique_gsm": 399,
+  "geo_samples_available": 399,
+  "geo_series_available": 118,
+  "query_identifier_matches": 0,
+  "exact_quantized_embedding_matches": 0,
+  "near_identical_embedding_flags": 0,
+  "notebook_execution_errors": 0
+}

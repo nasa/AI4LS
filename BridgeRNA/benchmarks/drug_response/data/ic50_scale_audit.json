@@ -1,0 +1,21 @@
+{
+  "definition": "LN_IC50 = ln(IC50 / 1 micromolar)",
+  "official_definition": "https://cog.sanger.ac.uk/cancerrxgene/GDSC_release8.5/GDSC_Fitted_Data_Description.pdf",
+  "verification": "Partial numerical match of release IC50 to official GDSC LN_IC50; first 5000 rows per official file, no additional transform",
+  "checks": [
+    {
+      "dataset": "GDSC1",
+      "official_url": "https://cog.sanger.ac.uk/cancerrxgene/GDSC_release8.5/GDSC1_fitted_dose_response_27Oct23.csv",
+      "source_rows_read": 5000,
+      "matched_rows": 2646,
+      "max_absolute_error_IC50_vs_LN_IC50": 4.999322791299221e-07
+    },
+    {
+      "dataset": "GDSC2",
+      "official_url": "https://cog.sanger.ac.uk/cancerrxgene/GDSC_release8.5/GDSC2_fitted_dose_response_27Oct23.csv",
+      "source_rows_read": 5000,
+      "matched_rows": 3698,
+      "max_absolute_error_IC50_vs_LN_IC50": 4.994144711112369e-07
+    }
+  ]
+}

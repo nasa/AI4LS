@@ -1,0 +1,18 @@
+BridgeRNA
+
+Developed at NASA Ames Research Center with funding from NASA's Biological and
+Physical Sciences Division (BPS). Authors and affiliations are listed in AUTHORS.md.
+
+BridgeRNA source code, pretrained backbone weights and frozen Hallmark head
+are licensed under the Apache License, Version 2.0.
+See LICENSE for the full terms.
+
+Upstream development attribution: Google Research SLiMPerformer (Apache-2.0).
+Applicable per-file copyright and license notices remain authoritative.
+
+Third-party code and annotation resources retain their applicable licenses and
+attribution requirements. The Apache-2.0 designation for BridgeRNA does not
+relicense those third-party resources. See docs/ANNOTATION_RESOURCES.md in the
+source distribution for annotation provenance and terms.
+
+This notice does not imply NASA endorsement of downstream applications.

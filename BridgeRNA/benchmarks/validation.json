@@ -1,0 +1,157 @@
+{
+  "report_execution": [
+    {
+      "benchmark": "cancer_survival",
+      "status": "passed",
+      "code_cells": 8,
+      "elapsed_seconds": 2.072544624999864,
+      "mode": "cached evidence only"
+    },
+    {
+      "benchmark": "cross_species_epilepsy",
+      "status": "passed",
+      "code_cells": 9,
+      "elapsed_seconds": 3.9335903829996823,
+      "mode": "cached evidence only"
+    },
+    {
+      "benchmark": "drug_discovery",
+      "status": "passed",
+      "code_cells": 9,
+      "elapsed_seconds": 4.680189968000377,
+      "mode": "cached evidence only"
+    },
+    {
+      "benchmark": "drug_response",
+      "status": "passed",
+      "code_cells": 7,
+      "elapsed_seconds": 1.610537201000625,
+      "mode": "cached evidence only"
+    },
+    {
+      "benchmark": "gene_function_prediction",
+      "status": "passed",
+      "code_cells": 13,
+      "elapsed_seconds": 4.998612635999962,
+      "mode": "cached evidence only"
+    },
+    {
+      "benchmark": "hallmark_retrieval",
+      "status": "passed",
+      "code_cells": 16,
+      "elapsed_seconds": 9.797172016999866,
+      "mode": "cached evidence only"
+    },
+    {
+      "benchmark": "imputation",
+      "status": "passed",
+      "code_cells": 5,
+      "elapsed_seconds": 3.374927399999251,
+      "mode": "cached evidence only"
+    },
+    {
+      "benchmark": "lung_organoid_exposure",
+      "status": "passed",
+      "code_cells": 5,
+      "elapsed_seconds": 7.531523459000709,
+      "mode": "cached evidence only"
+    },
+    {
+      "benchmark": "representation_analysis",
+      "status": "passed",
+      "code_cells": 10,
+      "elapsed_seconds": 8.606816518999949,
+      "mode": "cached evidence only"
+    },
+    {
+      "benchmark": "retrieval_geometry",
+      "status": "passed",
+      "code_cells": 8,
+      "elapsed_seconds": 1.482220961999701,
+      "mode": "cached evidence only"
+    },
+    {
+      "benchmark": "tissue_cancer_classification",
+      "status": "passed",
+      "code_cells": 5,
+      "elapsed_seconds": 1.5269612130005044,
+      "mode": "cached evidence only"
+    }
+  ],
+  "report_count": 11,
+  "all_reports_passed": true,
+  "pipeline_source_compilation": {
+    "status": "passed",
+    "python_files": 225
+  },
+  "saved_numeric_tables": {
+    "checked": 303,
+    "rtol": 1e-12,
+    "atol": 1e-12,
+    "issues": []
+  },
+  "full_pipeline_recomputation": {
+    "status": "not_run",
+    "reason": "Requires separately supplied datasets, representations and third-party model assets; no expensive reruns authorized or needed for report packaging"
+  },
+  "pipeline_cli_checks": [
+    {
+      "benchmark": "cancer_survival",
+      "script": "run_survival_head_factorial.py",
+      "returncode": 0,
+      "error": ""
+    },
+    {
+      "benchmark": "cross_species_epilepsy",
+      "script": "prepare_primary_inputs.py",
+      "returncode": 0,
+      "error": ""
+    },
+    {
+      "benchmark": "gene_function_prediction",
+      "script": "run_gene_pair_ablation.py",
+      "returncode": 0,
+      "error": ""
+    },
+    {
+      "benchmark": "hallmark_retrieval",
+      "script": "run_benchmark.py",
+      "returncode": 0,
+      "error": ""
+    },
+    {
+      "benchmark": "imputation",
+      "script": "fresh_run.py",
+      "returncode": 0,
+      "error": ""
+    },
+    {
+      "benchmark": "lung_organoid_exposure",
+      "script": "run.py",
+      "returncode": 0,
+      "error": ""
+    },
+    {
+      "benchmark": "representation_analysis",
+      "script": "matched_gtex_tcga.py",
+      "returncode": 0,
+      "error": ""
+    },
+    {
+      "benchmark": "retrieval_geometry",
+      "script": "run_geometry_benchmark.py",
+      "returncode": 0,
+      "error": ""
+    },
+    {
+      "benchmark": "tissue_cancer_classification",
+      "script": "run_benchmark.py",
+      "returncode": 0,
+      "error": ""
+    }
+  ],
+  "external_dependencies": [
+    "Third-party comparator source/weights are supplied separately. Optional ConPLex analyses require conplex_dti."
+  ],
+  "source_repository_modified": false
+}

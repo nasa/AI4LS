@@ -1,0 +1,19 @@
+{
+  "generator": "pipeline/build_notebook.py",
+  "generator_sha256": "b467b1ab6b78eff87db91fb63f6695132a49271c162ff034952703ae687877e5",
+  "input_manifest_sha256": "e1d4ebc714f504d17cb0f849dd25819112de0eaafb09e1b811cd77c9c56a5d1e",
+  "figure_width_mm": 183,
+  "font": "Arial",
+  "font_file": "external_assets",
+  "matplotlib_version": "3.10.9",
+  "png_dpi": 600,
+  "vector_formats": [
+    "pdf",
+    "svg"
+  ],
+  "svg_editable_text": true,
+  "data_changes": false,
+  "aggregation_checks": "Notebook expected-summary and cached-artifact hash assertions passed.",
+  "font_verified": "Arial TrueType embedding checked with pdffonts; no font fallback warnings in executed notebook.",
+  "inline_display_verified_with_MPLBACKEND_Agg": true
+}

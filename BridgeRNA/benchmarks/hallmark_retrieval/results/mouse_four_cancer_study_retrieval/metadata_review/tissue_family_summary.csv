@@ -1,0 +1,5 @@
+query_cancer,CNS neurons/brain,Developing craniofacial tissue,Immune/hematopoietic,Intestinal epithelium/mucosa,Olfactory/vomeronasal/nasal,Pituitary/endocrine,Reproductive/germline,Splenic structural epithelium,Vascular/endothelial
+BRCA,0,0,100,0,0,0,0,0,0
+HNSC,0,0,100,0,0,0,0,0,0
+LGG,12,1,15,0,25,1,45,1,0
+LUAD,0,0,95,4,0,0,0,0,1

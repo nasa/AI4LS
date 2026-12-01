@@ -1,0 +1,11 @@
+query_cancer,change,gsm,rank_in_own_panel,series_id,title
+BRCA,removed,GSM6559656,27,GSE212854,BC.97359 patient tumor sample
+BRCA,removed,GSM3591047,86,GSE126078,CRPC_12-005H6_LIVER
+BRCA,removed,GSM3330158,87,GSE118435,12-005H6_LIVER
+BRCA,added,GSM5765795,98,GSE192810,PL015_G3_M39_E2
+BRCA,added,GSM6444196,99,GSE210997,plas_45
+BRCA,added,GSM5033989,100,GSE165252,Patient tumor sample_29_baseline
+LGG,removed,GSM1580932,45,GSE64810,H_0681
+LGG,removed,GSM3713525,46,GSE129473,H_0681 (re-analyzed)
+LGG,added,GSM4473293,99,GSE146878,Human fetal cortex_FXS [FXS Fetal Cortex_Female_PCW 24 weeks]
+LGG,added,GSM2667786,100,GSE100007,neu50_poly_high_rep2

@@ -1,0 +1,11 @@
+Task,Role,Model,Pair_operation,Mean_AUROC,SD_AUROC,Replicate axis,N,Gene universe,Result source
+GO,BridgeRNA,Bridge E1,Not applicable,0.7722056568261634,0.07441373157805091,terms,56,Bridge mapped genes,Local adaptation
+GO,Published comparator,GENE2VEC,Not applicable,0.7250063596776426,0.1161765480997129,terms,56,Zhong common intersection,Published Zhong
+OMIM,BridgeRNA,Bridge E1,Not applicable,0.7354328910401389,0.13834938093559557,terms,103,Bridge mapped genes,Local adaptation
+OMIM,Published comparator,FROGS-ARCHS4,Not applicable,0.6831384322976071,0.13307360064483584,terms,103,Zhong common intersection,Published Zhong
+Synthetic lethal,BridgeRNA,Bridge E1,product,0.7074743390392332,0.12151956209988506,outer folds,3,Bridge mapped genes,Local adaptation
+Synthetic lethal,Published comparator,TCGA-EMBEDDING,product,0.6853184505955348,0.0932664499735716,outer folds,3,Zhong common intersection,Published Zhong
+TF-target,BridgeRNA,Bridge E1,concat,0.6699341736516992,0.04033615877687724,outer folds,3,Bridge mapped genes,Local adaptation
+TF-target,Published comparator,FROGS-ARCHS4,concat,0.5520617692175659,0.009185330864285579,outer folds,3,Zhong common intersection,Published Zhong
+Negative genetic,BridgeRNA,Bridge E1,concat,0.5655097529307298,0.039788167767498744,outer folds,3,Bridge mapped genes,Local adaptation
+Negative genetic,Published comparator,FROGS-ARCHS4,sum,0.5704430666658223,0.038097702724909484,outer folds,3,Zhong common intersection,Published Zhong

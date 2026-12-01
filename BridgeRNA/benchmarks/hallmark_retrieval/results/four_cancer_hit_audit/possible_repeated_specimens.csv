@@ -1,0 +1,7 @@
+query_cancer,rank,gsm,series_id,candidate_type,candidate_key
+BRCA,85,GSM5929673,GSE197763,Repeated explicit BC specimen label across records,BC.97359
+BRCA,89,GSM6559656,GSE212854,Repeated explicit BC specimen label across records,BC.97359
+LUAD,11,GSM3093004,GSE112996,Repeated within-series person/specimen label,GSE112996|PATIENT|NO.007
+LUAD,86,GSM3093005,GSE112996,Repeated within-series person/specimen label,GSE112996|PATIENT|NO.007
+LUAD,46,GSM3501851,GSE122401,Repeated within-series person/specimen label,GSE122401|SUBJECT ID|PAT70
+LUAD,47,GSM3501946,GSE122401,Repeated within-series person/specimen label,GSE122401|SUBJECT ID|PAT70

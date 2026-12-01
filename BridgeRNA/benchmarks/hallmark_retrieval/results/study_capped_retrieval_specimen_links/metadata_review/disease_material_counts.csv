@@ -1,0 +1,27 @@
+query_cancer,tumor_status,material_type,hit_count
+BRCA,Non-tumor,Human tissue/primary material,2
+BRCA,Precursor/dysplastic lesion,Human tissue/primary material,1
+BRCA,Tumor-associated,Human tissue/primary material,83
+BRCA,Tumor-associated,Material unresolved,1
+BRCA,Tumor-associated,Xenograft,12
+BRCA,Unresolved/mixed,Biological mixture,1
+HNSC,Non-tumor,Cell culture,2
+HNSC,Non-tumor,Human tissue/primary material,11
+HNSC,Tumor-associated,Cell culture,2
+HNSC,Tumor-associated,Human tissue/primary material,77
+HNSC,Tumor-associated,Material unresolved,2
+HNSC,Tumor-associated,Organoid/spheroid,1
+HNSC,Tumor-associated,Xenograft,5
+LGG,Non-tumor,Cell culture,33
+LGG,Non-tumor,Human tissue/primary material,13
+LGG,Non-tumor,Material unresolved,1
+LGG,Non-tumor,Organoid/spheroid,14
+LGG,Tumor-associated,Human tissue/primary material,38
+LGG,Unresolved/mixed,Human tissue/primary material,1
+LUAD,Non-tumor,Human tissue/primary material,14
+LUAD,Precursor/dysplastic lesion,Human tissue/primary material,1
+LUAD,Tumor-associated,Cell culture,1
+LUAD,Tumor-associated,Human tissue/primary material,81
+LUAD,Tumor-associated,Material unresolved,1
+LUAD,Tumor-associated,Xenograft,1
+LUAD,Unresolved/mixed,Material unresolved,1
