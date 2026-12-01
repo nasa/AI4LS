@@ -56,7 +56,7 @@ dtypes; the final comparison uses identical float32 inputs and matches exactly.
   BENCHMARK_VALIDATION.md and benchmarks/validation.json for detailed status.
 - Synthetic tests verify software/numerical compatibility, not biological accuracy,
   clinical suitability or pretraining study independence.
-- Source/model licenses, annotation redistribution, citations and NASA release
+- Model-weight terms, annotation redistribution, citations and NASA release
   authorization remain unresolved. See RELEASE_CHECKLIST.md.
 
 ## Reproduce

@@ -20,5 +20,12 @@
   "benchmark_reports_executed": 11,
   "benchmark_numeric_tables_matched": 303,
   "pipeline_files_compiled": 225,
-  "benchmark_publication_scan": "No weights, raw expression matrices, large arrays, private paths or secret patterns in selected files"
+  "benchmark_publication_scan": "No weights, raw expression matrices, large arrays, private paths or secret patterns in selected files",
+  "source_license": {
+    "identifier": "Apache-2.0",
+    "text_source": "https://raw.githubusercontent.com/NASA-IMPACT/NASA-IBM-Lunar-Foundation-Model/main/LICENSE",
+    "sha256": "9b00f43643ca3c0f99c0d4345ea6182735c0a1897b2e2681593012238cb70150",
+    "selected_by": "project lead",
+    "scope": "source code; separate model/head and annotation terms"
+  }
 }

@@ -23,8 +23,8 @@ preprocessing, example and notebook results, plus remaining limitations. Local
 validation does not reproduce all published or manuscript benchmark experiments.
 
 **Do not submit or merge until BridgeRNA-specific NASA authorization, code/weight
-licenses, annotation redistribution, attribution and citation placeholders are
-resolved.** The current LICENSE is intentionally a pending-approval placeholder.
+weight/head terms, annotation redistribution and applicable attribution are
+confirmed.** Source code uses Apache-2.0.
 
 # Commands after approval
 

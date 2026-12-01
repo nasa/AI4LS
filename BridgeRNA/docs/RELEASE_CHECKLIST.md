@@ -7,6 +7,7 @@
 - [x] Keep weights outside Git in a separate local Hugging Face staging directory.
 - [x] Include compact vocabulary, ortholog and length resources for reproducibility,
   subject to confirming their existing redistribution terms and attribution.
+- [x] Use Apache-2.0 for the source code, as directed by the project lead.
 - [x] Use the author order and affiliations supplied by the project lead (AUTHORS.md).
 - [x] Funding confirmed by the project lead: NASA's Biological and Physical
   Sciences Division (BPS); development at NASA Ames Research Center.
@@ -20,9 +21,9 @@ Existing approvals can be cited if the release owner confirms their coverage.
 
 - [ ] Record the applicable NASA authorization/identifier and coverage of this
   source release, model weights and optional frozen Hallmark head.
-- [ ] Insert the confirmed code and weight/head licenses and required notices;
-  reuse existing model-release terms if the responsible release team confirms
-  that they apply. Review source provenance and any upstream attribution.
+- [ ] Confirm weight/head distribution terms and any additional required notices.
+  The source-code LICENSE is Apache-2.0; institutional release coverage and
+  third-party attribution are recorded separately.
 - [ ] Confirm the existing dataset/annotation redistribution and attribution
   review covers the supplied resources and training-derived artifacts.
 - [ ] Obtain explicit approval for the Git push/PR and Hugging Face upload before
