@@ -1,0 +1,93 @@
+{
+  "cohort_sizes": {
+    "CTRL": 7,
+    "J_PLUS_G": 7,
+    "JSC": 7,
+    "WS": 7
+  },
+  "excluded": "Undetermined_S0_L008",
+  "inputs_sha256": {
+    "external_assets/example/gene_counts.txt": "760741ed689ccd3520a20a7635d421434a1a499abc80ea5eee296f8e7daa19b2",
+    "external_assets/benchmarks/lung_organoid_exposure/work/Homo_sapiens.GRCh38.112.gtf.gz": "8c87436bab973c871447743c2f5cbb2b557be0523fe6efe3ff33307a4c836002",
+    "external_assets/data/ensembl/canonical_genes.csv": "1dbe9a5753e5982b3ddb383f35e92ce5795c21fc054fff685514831c8dadbb8d",
+    "external_assets/embeddings/hallmark_system/bridge_model_config.json": "1cccc2a0dc09da29f69b574e96f1fa2c5e70dc99d20a8b79d921d1e4fa49b805",
+    "external_assets/embeddings/hallmark_system/frozen_gtex_hallmark_probe.npz": "f3f6c2ddc75d872b1e78af189f9286ff2be64ee43e90047916fca5ffe0538931",
+    "external_assets/data/manifests/sample_manifest.parquet": "a45f80bacf7b96ee1a8743e2f858aa46e9ce8a81380925a53df95784fe4324d9",
+    "external_assets/data/manifests/archs4_sample_metadata_v2.5.parquet": "6306f53227a8e1ff18b84d1d85b4faf9361061972d94989d4f677cada659d3b8"
+  },
+  "checkpoint_sha256": "f3491beaa697a0408dc1daeb6f8d648566bd46bafc6e44938d723e7ffc325541",
+  "atlas_manifest": {
+    "representation": "frozen Bridge GTEx-trained Hallmark readout",
+    "formula": "((z - GTEx mean) / GTEx scale) @ weight.T + bias",
+    "hallmark_count": 50,
+    "hallmark_order_file": "../hallmark_system/frozen_hallmark_order.csv",
+    "hallmark_head_sha256": "f3f6c2ddc75d872b1e78af189f9286ff2be64ee43e90047916fca5ffe0538931",
+    "bridge_checkpoint_sha256": "f3491beaa697a0408dc1daeb6f8d648566bd46bafc6e44938d723e7ffc325541",
+    "score_semantics": "continuous Bridge Hallmark scores; not probabilities or GSEA enrichment scores",
+    "dataset": "ARCHS4 human+mouse",
+    "bridge": {
+      "path": "sample_embeddings.float16.mmap",
+      "shape": [
+        940455,
+        512
+      ],
+      "dtype": "float16",
+      "sha256": "2381f26e4197715d74efc9e68f985d546a5aa60671ba4c96482bd2952252299a"
+    },
+    "hallmark": {
+      "path": "hallmark_scores.float32.npy",
+      "shape": [
+        940455,
+        50
+      ],
+      "dtype": "float32",
+      "sha256": "43c263da4d1ba4625b2c0c1d6914048012444b07c2c4ad78b8b870023d85f63a"
+    },
+    "sample_manifest": {
+      "path": "sample_locations.parquet",
+      "rows": 940455,
+      "sha256": "c0fb1e1f628ad01caefd76b3a661820173498612f9e1f5510d9a1177a8d8af98"
+    },
+    "row_contract": "Hallmark row i exactly matches Bridge row i and sample_locations.global_index i",
+    "species_rows": {
+      "human": 510709,
+      "mouse": 429746
+    },
+    "source_reordering": "human-then-mouse source Hallmark matrix reordered by unique global_index into canonical interleaved ARCHS4 order"
+  },
+  "preprocessing": "featureCounts length, full-table TPM denominator, unique canonical symbols, zero-fill, natural log1p",
+  "retrieval": {
+    "top_k": 100,
+    "cap_per_study": 3,
+    "study_rule": "first GSE in ARCHS4 series_id",
+    "replenish_after_cap": false,
+    "metric": "cosine",
+    "species": "human"
+  },
+  "pathway_contrasts": [
+    [
+      "JSC",
+      "CTRL"
+    ],
+    [
+      "J_PLUS_G",
+      "CTRL"
+    ],
+    [
+      "WS",
+      "CTRL"
+    ],
+    [
+      "J_PLUS_G",
+      "JSC"
+    ]
+  ],
+  "seed": null,
+  "device": "cuda:0",
+  "limitations": [
+    "Biological units, pairing, dose, time and batch unconfirmed",
+    "No radiation-only arm",
+    "Public metadata and first-series grouping may be incomplete",
+    "Raw TPM and Hallmark scores may reflect platform or library differences"
+  ]
+}

@@ -1,0 +1,95 @@
+query_cancer,disease_group,tumor_status,hit_count,context_supported
+BRCA,Breast cancer,Tumor-associated,43,5
+BRCA,Salivary duct carcinoma,Tumor-associated,1,1
+BRCA,Endometrial cancer,Tumor-associated,2,0
+BRCA,Lung cancer,Tumor-associated,9,2
+BRCA,Brain metastasis; primary origin unresolved,Tumor-associated,2,0
+BRCA,Ovarian/fallopian-tube cancer,Tumor-associated,12,2
+BRCA,Biological mixture; disease composition unresolved,Unresolved/mixed,1,0
+BRCA,Cervical cancer,Tumor-associated,2,0
+BRCA,Pancreatic cancer,Tumor-associated,6,2
+BRCA,Bladder urothelial carcinoma,Tumor-associated,4,0
+BRCA,Esophageal cancer,Tumor-associated,3,1
+BRCA,Cervical intraepithelial lesion (HSIL/CIN2),Precursor/dysplastic lesion,1,0
+BRCA,Urothelial carcinoma; primary site unresolved,Tumor-associated,1,1
+BRCA,Kidney tumor; subtype unresolved,Tumor-associated,1,0
+BRCA,Gastric cancer,Tumor-associated,4,0
+BRCA,Non-tumor bladder tissue,Non-tumor,1,0
+BRCA,Malignant pleomorphic adenoma; site unresolved,Tumor-associated,1,0
+BRCA,Cholangiocarcinoma,Tumor-associated,1,0
+BRCA,Upper-tract urothelial carcinoma,Tumor-associated,1,1
+BRCA,Colorectal cancer,Tumor-associated,1,0
+BRCA,Prostate cancer,Tumor-associated,1,0
+BRCA,Non-tumor breast tissue,Non-tumor,1,1
+BRCA,Gastroesophageal-junction adenocarcinoma,Tumor-associated,1,1
+LUAD,Lung cancer,Tumor-associated,26,2
+LUAD,Gastric cancer,Tumor-associated,9,0
+LUAD,Breast cancer,Tumor-associated,9,1
+LUAD,Ovarian/fallopian-tube cancer,Tumor-associated,4,2
+LUAD,Esophageal cancer,Tumor-associated,1,0
+LUAD,Normal/adjacent stomach tissue,Non-tumor,1,0
+LUAD,Ulcerative colitis,Non-tumor,7,1
+LUAD,Barrett esophagus with low-grade dysplasia,Precursor/dysplastic lesion,1,0
+LUAD,Gallbladder cancer,Tumor-associated,1,0
+LUAD,Lung study sample; tumor versus adjacent normal unresolved,Unresolved/mixed,1,0
+LUAD,Colorectal cancer,Tumor-associated,13,3
+LUAD,Cholangiocarcinoma,Tumor-associated,2,0
+LUAD,Renal cell/kidney cancer,Tumor-associated,5,0
+LUAD,Pancreatic cancer,Tumor-associated,4,2
+LUAD,Salivary duct carcinoma,Tumor-associated,1,1
+LUAD,Crohn disease,Non-tumor,5,1
+LUAD,Gastroesophageal-junction adenocarcinoma,Tumor-associated,1,1
+LUAD,Endometrial cancer,Tumor-associated,2,0
+LUAD,Head/neck cancer,Tumor-associated,2,0
+LUAD,Bladder urothelial carcinoma,Tumor-associated,3,0
+LUAD,Primary sclerosing cholangitis/IBD,Non-tumor,1,0
+LUAD,Upper-tract urothelial carcinoma,Tumor-associated,1,0
+HNSC,Head/neck cancer,Tumor-associated,23,6
+HNSC,Cervical cancer,Tumor-associated,5,0
+HNSC,Normal cervical tissue (context-supported),Non-tumor,1,1
+HNSC,Lung cancer,Tumor-associated,12,1
+HNSC,Cutaneous squamous-cell carcinoma,Tumor-associated,3,1
+HNSC,Esophageal cancer,Tumor-associated,8,0
+HNSC,Diffuse large B-cell lymphoma,Tumor-associated,2,0
+HNSC,Melanoma,Tumor-associated,8,0
+HNSC,Non-tumor lung endothelial model,Non-tumor,2,0
+HNSC,Bladder urothelial carcinoma,Tumor-associated,7,0
+HNSC,Breast cancer,Tumor-associated,6,0
+HNSC,Esophagogastric carcinoma; site unresolved,Tumor-associated,1,1
+HNSC,Psoriatic skin,Non-tumor,1,0
+HNSC,Hidradenitis suppurativa,Non-tumor,2,0
+HNSC,Prostate cancer,Tumor-associated,1,0
+HNSC,Thyroid tumor; malignant status unresolved,Tumor-associated,1,0
+HNSC,Bacterial-vaginosis cohort cervical biopsy,Non-tumor,1,1
+HNSC,Basal-cell carcinoma,Tumor-associated,1,0
+HNSC,Gastroesophageal reflux disease,Non-tumor,1,0
+HNSC,Upper-tract urothelial carcinoma,Tumor-associated,1,0
+HNSC,Pancreatic cancer,Tumor-associated,3,0
+HNSC,Mycosis fungoides/CTCL,Tumor-associated,2,1
+HNSC,Inflammatory nasal polyp,Non-tumor,1,1
+HNSC,Ovarian/fallopian-tube cancer,Tumor-associated,1,0
+HNSC,Gingivitis,Non-tumor,1,0
+HNSC,Skin wound/injury response,Non-tumor,2,1
+HNSC,Pancreatic neuroendocrine tumor,Tumor-associated,1,0
+HNSC,Cholangiocarcinoma,Tumor-associated,1,0
+HNSC,Orthodontic periodontal-ligament material,Non-tumor,1,0
+LGG,Glioma family (grade/subtype retained in raw diagnosis),Tumor-associated,28,5
+LGG,Human tumor; anatomical origin unresolved,Tumor-associated,1,0
+LGG,Normal/non-tumor brain from tumor-context study,Non-tumor,3,0
+LGG,Focal cortical dysplasia/epilepsy,Non-tumor,1,0
+LGG,Primary CNS lymphoma,Tumor-associated,1,0
+LGG,Brain tissue; donor disease status unresolved,Unresolved/mixed,1,0
+LGG,Brain reference/control donor,Non-tumor,2,1
+LGG,Parkinson disease,Non-tumor,2,1
+LGG,Ependymoma,Tumor-associated,1,0
+LGG,Non-tumor neural/retinal organoid or spheroid model,Non-tumor,14,1
+LGG,Alzheimer disease,Non-tumor,2,0
+LGG,Medulloblastoma,Tumor-associated,4,0
+LGG,Meningioma (grade recorded; no blanket malignancy inference),Tumor-associated,1,0
+LGG,Neuroblastoma,Tumor-associated,1,0
+LGG,Autism-associated brain tissue,Non-tumor,1,0
+LGG,Non-tumor neural/glial/stem-cell culture model,Non-tumor,33,3
+LGG,Fetal brain; donor disease not specified,Non-tumor,1,0
+LGG,Myotonic dystrophy brain tissue,Non-tumor,1,0
+LGG,Brain metastasis; primary origin unresolved,Tumor-associated,1,0
+LGG,Fragile-X-associated fetal brain,Non-tumor,1,0

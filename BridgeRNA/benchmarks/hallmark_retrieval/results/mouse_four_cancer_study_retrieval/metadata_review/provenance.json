@@ -1,0 +1,15 @@
+{
+  "created_utc": "2026-11-14T06:12:46.101715+00:00",
+  "input_sha256": {
+    "results/mouse_four_cancer_study_retrieval/all_hits.csv": "cfd2dfdcace072286970b8b81818720c533c37236d17ad602a4778208e21c4c5",
+    "results/mouse_four_cancer_study_retrieval/metadata/samples_all_sources.jsonl": "dd5c5b1f94cbb21a18fb88a1ab31530e04ba7f5d3cbd387393d52eaa0a3df331",
+    "results/mouse_four_cancer_study_retrieval/frozen_query_profile.csv": "e988394e2cb77fc9daa2040bb41c5c715bd75b0d3fe82954113eb861f61468db",
+    "results/mouse_four_cancer_study_retrieval/retrieved_hallmark_scores.csv": "c504fb8862875b331e691570f9cf88f364d07f529dd804143061b9ab34ac7ead",
+    "results/mouse_four_cancer_study_retrieval/metadata_review/sample_annotation_decisions.csv": "aad4d6f9f8ede322960969b331916242d9e70f096c559f295af617b82131296e",
+    "results/mouse_four_cancer_study_retrieval/metadata_review/frozen_review_anchors.csv": "5e8c617347c3caa2cf5d56e4a377b4a6eef235598b5f330e9dd73c27175daf6f",
+    "results/mouse_four_cancer_study_retrieval/profile_comparison.csv": "f696f945448192b7da71631fc0d82ca3d15326c058edfe3485d97edc3f812e55"
+  },
+  "script_sha256": "0b4bf4dc066a6cf74d2b36b16e275ebf33548584495bdb79662fd0f3e80962b9",
+  "annotation_method": "Source-metadata review; GSM-keyed decisions, not keyword tumor classification",
+  "limitations": "Metadata interpretation; no pathology or raw-sequence validation; no post-review reranking"
+}

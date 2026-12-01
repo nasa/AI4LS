@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nasa-bridgerna"
+version = "0.1.0.dev0"
+description = "BridgeRNA bulk RNA-seq representation and reconstruction model (local release candidate)"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+authors = [
+    {name = "Walter Alvarado"},
+    {name = "James Casaletto"},
+    {name = "Amanda Saravia-Butler"},
+    {name = "Jatin Chaudhary"},
+    {name = "Ana Uriarte-Acuna"},
+    {name = "Joshua Jang"},
+    {name = "Vikasni Kalahasthi"},
+    {name = "Abraham Guan"},
+    {name = "Brian Zhou"},
+    {name = "Minggang Li"},
+    {name = "Karen Meng"},
+    {name = "Ishanth Hombaiah"},
+    {name = "Sam Gebre"},
+    {name = "Jon Galazka"},
+]
+dependencies = ["torch>=2.2,<3", "numpy>=1.26,<3", "pandas>=2.1,<3", "scipy>=1.11,<2", "huggingface-hub>=0.24,<2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "build>=1.2", "nbformat>=5", "nbclient>=0.10", "ipykernel>=6"]
+downstream = ["scikit-learn>=1.4,<2"]
+
+benchmarks = ["matplotlib>=3.8,<4", "seaborn>=0.13,<1", "scikit-learn>=1.4,<2", "statsmodels>=0.14,<1", "h5py>=3.10,<4", "pyarrow>=14", "umap-learn>=0.5", "lifelines>=0.29,<1", "gseapy>=1.1,<2", "networkx>=3", "requests>=2", "tqdm>=4", "nbformat>=5", "nbclient>=0.10", "ipykernel>=6"]
+
+[tool.setuptools.packages.find]
+include = ["bridgerna*"]
+
+[tool.setuptools.package-data]
+"bridgerna.data" = ["resources/*.csv", "resources/*.tsv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

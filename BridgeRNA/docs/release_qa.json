@@ -1,0 +1,34 @@
+{
+  "branch": "bridgerna-release",
+  "source_tracked_files_unchanged": true,
+  "source_git_status_unchanged": true,
+  "AI4LS_preexisting_files_and_status_preserved": true,
+  "preexisting_AI4LS_deletions": 40,
+  "staging_outside_git": true,
+  "checkpoint_files_in_Git_project": 0,
+  "private_paths_or_secret_patterns_found": 0,
+  "max_selected_file_bytes": 7675659,
+  "files_staged_by_this_task": 0,
+  "public_operations_performed": false,
+  "file_scan_scope": "All selected UTF-8 files; pattern scan, not formal security certification",
+  "initial_migration_confined_to_BridgeRNA": true,
+  "subsequent_BIOFM_removal": {
+    "explicitly_authorized": true,
+    "tracked_files": 40
+  },
+  "benchmark_reports": 11,
+  "benchmark_reports_executed": 11,
+  "benchmark_numeric_tables_matched": 303,
+  "pipeline_files_compiled": 225,
+  "benchmark_publication_scan": "No weights, raw expression matrices, large arrays, private paths or secret patterns in selected files",
+  "source_license": {
+    "identifier": "Apache-2.0",
+    "text_source": "https://raw.githubusercontent.com/NASA-IMPACT/NASA-IBM-Lunar-Foundation-Model/main/LICENSE",
+    "sha256": "9b00f43643ca3c0f99c0d4345ea6182735c0a1897b2e2681593012238cb70150",
+    "selected_by": "project lead",
+    "scope": "source code, pretrained backbone weights and frozen Hallmark head"
+  },
+  "model_weight_license": "Apache-2.0",
+  "hallmark_head_license": "Apache-2.0",
+  "institutional_release_reference": "not recorded; not inferred from license selection"
+}

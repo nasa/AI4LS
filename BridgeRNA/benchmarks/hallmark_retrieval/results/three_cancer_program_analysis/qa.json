@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "query_profile_cache_match": true,
+  "retrieved_profile_cache_match": true,
+  "saved_cosines_reproduced_atol": 2e-06,
+  "raw_contributions_sum_to_cosine_atol": 1e-12,
+  "specificity_contributions_sum_to_margin_atol": 1e-12,
+  "hit_rows": 400,
+  "contribution_rows": 20000,
+  "scores_per_hit": 50,
+  "original_ranks_unchanged": true
+}

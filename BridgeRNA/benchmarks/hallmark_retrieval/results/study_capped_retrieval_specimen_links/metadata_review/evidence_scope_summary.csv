@@ -1,0 +1,22 @@
+query_cancer,tumor_status,disease_evidence_scope,hit_count
+BRCA,Non-tumor,Sample plus supporting context,1
+BRCA,Non-tumor,Sample-level metadata,1
+BRCA,Precursor/dysplastic lesion,Sample-level metadata,1
+BRCA,Tumor-associated,Sample plus supporting context,16
+BRCA,Tumor-associated,Sample-level metadata,80
+BRCA,Unresolved/mixed,Unresolved,1
+HNSC,Non-tumor,Sample plus supporting context,4
+HNSC,Non-tumor,Sample-level metadata,9
+HNSC,Tumor-associated,Sample plus supporting context,10
+HNSC,Tumor-associated,Sample-level metadata,77
+LGG,Non-tumor,Sample plus supporting context,6
+LGG,Non-tumor,Sample-level metadata,55
+LGG,Tumor-associated,Sample plus supporting context,5
+LGG,Tumor-associated,Sample-level metadata,33
+LGG,Unresolved/mixed,Unresolved,1
+LUAD,Non-tumor,Sample plus supporting context,2
+LUAD,Non-tumor,Sample-level metadata,12
+LUAD,Precursor/dysplastic lesion,Sample-level metadata,1
+LUAD,Tumor-associated,Sample plus supporting context,12
+LUAD,Tumor-associated,Sample-level metadata,72
+LUAD,Unresolved/mixed,Unresolved,1

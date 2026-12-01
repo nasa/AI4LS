@@ -1,0 +1,12 @@
+{
+  "source": "model/r7hnr92k/heads/gtex_hallmark/frozen_gtex_hallmark_probe.npz",
+  "head_sha256": "f3f6c2ddc75d872b1e78af189f9286ff2be64ee43e90047916fca5ffe0538931",
+  "training_cohort_samples": 4260,
+  "training_donors": 920,
+  "ridge_alpha": 0.1,
+  "selection": "donor-grouped five-fold CV; final refit on full GTEx cohort",
+  "TCGA_OSDR_fit": false,
+  "target": "GTEx-standardized within-sample rank-mean Hallmarks",
+  "license": "Apache-2.0",
+  "license_selection": "Project lead instruction; institutional release record tracked separately"
+}

@@ -1,0 +1,16 @@
+query_cancer,metadata_group,sample_count
+BRCA,other-cancer-associated,39
+BRCA,related/ambiguous,22
+BRCA,same-cancer-associated,39
+HNSC,nonmalignant/experimental,2
+HNSC,other-cancer-associated,43
+HNSC,related/ambiguous,38
+HNSC,same-cancer-associated,17
+LGG,nonmalignant/experimental,3
+LGG,other-cancer-associated,9
+LGG,related/ambiguous,74
+LGG,same-cancer-associated,14
+LUAD,nonmalignant/experimental,3
+LUAD,other-cancer-associated,42
+LUAD,related/ambiguous,42
+LUAD,same-cancer-associated,13

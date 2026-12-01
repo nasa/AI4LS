@@ -1,0 +1,13 @@
+Task,Model,Pair_operation,AUROC
+Synthetic lethal,Bridge E1,product,0.7074743390392332
+Synthetic lethal,GENE2VEC,concat,0.5559297573639036
+Synthetic lethal,TCGA-EMBEDDING,product,0.6853184505955348
+Synthetic lethal,FROGS-ARCHS4,concat,0.4996449458097118
+TF-target,Bridge E1,concat,0.6699341736516992
+TF-target,GENE2VEC,sum,0.539431717671595
+TF-target,TCGA-EMBEDDING,concat,0.5073577464465248
+TF-target,FROGS-ARCHS4,concat,0.5520617692175659
+Negative genetic,Bridge E2,concat,0.5799311008066311
+Negative genetic,GENE2VEC,product,0.5659295744679083
+Negative genetic,TCGA-EMBEDDING,product,0.5466145193430472
+Negative genetic,FROGS-ARCHS4,sum,0.5704430666658223

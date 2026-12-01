@@ -1,0 +1,59 @@
+{
+  "created_utc": "2026-11-14T03:12:09.756976+00:00",
+  "source_hit_table": "benchmarks/hallmark_retrieval/research_archive/tcga_archs4_state_retrieval/results/top100_centroid_hallmark50_cosine.parquet",
+  "source_hit_table_sha256": "ea3e138df8e0fdf37f451e16761e6b2cd0ed29712910e9e6f90bfe9b16123172",
+  "tcga_manifest_sha256": "5c78eff448c1f0e5e1c68ab59d02f1e2db07df752436e9b303f70aa58bcc3d64",
+  "archs4_manifest_sha256": "fb58a44a3f3ca4f8528fa9d30da3526fef2076a9425a8f863c8eceeb74b846e2",
+  "metadata_sha256": "6306f53227a8e1ff18b84d1d85b4faf9361061972d94989d4f677cada659d3b8",
+  "script_sha256": "6702fe0283b8bf71ddd52c37fcfaaf647ffac16e2fe1787d9526b1d1d8c1fb1a",
+  "cancers": [
+    "BRCA",
+    "LUAD",
+    "HNSC",
+    "LGG"
+  ],
+  "query_mode": "cancer centroid; not an individual query specimen",
+  "method": "hallmark50_cosine",
+  "frozen_ranks_preserved": true,
+  "retrieval_rerun": false,
+  "model_inference_rerun": false,
+  "total_hit_rows": 400,
+  "unique_hit_gsm": 399,
+  "geo_series_records": 118,
+  "geo_sample_records": 399,
+  "query_alias_comparison_scope": "All 9816 TCGA query patients, not only the selected cohorts",
+  "id_normalization": "Uppercase UUID/TCGA aliases; underscores converted to hyphens; full specimen/aliquot tokens retained; TCGA patient prefix additionally matched. GSM is never equated directly with TCGA UUID.",
+  "alias_fields": [
+    "sampleid",
+    "gdc_cases.submitter_id",
+    "gdc_cases.samples.submitter_id",
+    "gdc_cases.samples.sample_id",
+    "gdc_cases.samples.portions.submitter_id",
+    "gdc_cases.samples.portions.analytes.submitter_id",
+    "gdc_cases.samples.portions.analytes.aliquots.submitter_id",
+    "gdc_cases.samples.portions.analytes.aliquots.aliquot_id",
+    "gdc_cases.case_id",
+    "gdc_file_id"
+  ],
+  "tcga_h5_identity_assertion": "h5_row sampleid equals manifest sample UUID for every query",
+  "embedding_audit": {
+    "tcga_embedding_path": "benchmarks/hallmark_retrieval/research_archive/bridge_hallmark_representation/work/tcga_embeddings.npy",
+    "tcga_embedding_sha256": "927ca9b7faa7a5a45abf7e65a2b1dda7d0bcbc3ce4bd2d54b3482b5882dc566c",
+    "archs4_embedding_file": "embeddings/archs4/sample_embeddings.float16.mmap",
+    "archs4_embedding_file_bytes": 963025920,
+    "archs4_embedding_manifest_sha256": "6234ea0bf64498f36a884075ed3b2bd195fb0e4394c5980c555efe3d3bbc5f62",
+    "identity_precision": "Both compared after float16 casting, little-endian contiguous row bytes",
+    "near_identity_cosine_threshold": 0.99999
+  },
+  "study_membership": "Comma-separated multi-GSE labels expanded; memberships not independent cohorts; shared/superseries may overlap.",
+  "limitations": [
+    "No confirmed raw-expression or sequence-level duplicate assay was performed.",
+    "No identifier/embedding match does not prove specimen independence under unrelated accessions or different processing.",
+    "Original-cohort language is study-level evidence, not proof every GSM is independent of TCGA.",
+    "TCGA reuse language is a review flag, not proof of reuse; publications may use TCGA only as an external comparator.",
+    "Exact float16 representation equality flags candidates, not biological identity; preprocessing differences can conceal duplicates.",
+    "Repeated metadata/specimen labels flag possible repeated material, not definitive duplicates.",
+    "Study/reference pretraining exposure is distinct from querying the same specimen; exposure fields retained unchanged.",
+    "All fetched GSM quick-record fields were screened; study full text and raw sequence/expression identity were not exhaustively tested."
+  ]
+}

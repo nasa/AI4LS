@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "queries": [
+    "BRCA",
+    "LUAD",
+    "HNSC",
+    "LGG"
+  ],
+  "full_reference_rows": 429746,
+  "group_max_selection_reproduced": true,
+  "score_absolute_tolerance": 1e-12
+}

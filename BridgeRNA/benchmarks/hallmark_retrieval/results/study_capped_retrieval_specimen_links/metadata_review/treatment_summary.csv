@@ -1,0 +1,30 @@
+query_cancer,treatment_status,hit_count
+BRCA,Baseline/pre-treatment,4
+BRCA,Collection surgery only,4
+BRCA,Experimental control/vehicle/placebo,4
+BRCA,Explicitly untreated/therapy-naive,7
+BRCA,Not reported/unclear,69
+BRCA,Post/on-treatment,3
+BRCA,Treatment recorded; timing unspecified,8
+BRCA,Unresolved treatment field,1
+HNSC,Baseline/pre-treatment,4
+HNSC,Collection surgery only,1
+HNSC,Experimental control/vehicle/placebo,2
+HNSC,Explicitly untreated/therapy-naive,3
+HNSC,Not reported/unclear,76
+HNSC,Post/on-treatment,6
+HNSC,Technical processing only,1
+HNSC,Treatment recorded; timing unspecified,7
+LGG,Collection surgery only,1
+LGG,Culture/differentiation procedure,2
+LGG,Experimental control/vehicle/placebo,9
+LGG,Explicitly untreated/therapy-naive,5
+LGG,Not reported/unclear,73
+LGG,Post/on-treatment,1
+LGG,Treatment recorded; timing unspecified,9
+LUAD,Baseline/pre-treatment,6
+LUAD,Explicitly untreated/therapy-naive,6
+LUAD,Not reported/unclear,80
+LUAD,Post/on-treatment,3
+LUAD,Technical processing only,1
+LUAD,Treatment recorded; timing unspecified,4

@@ -1,0 +1,17 @@
+{
+  "cases": [
+    "BRCA",
+    "LUAD",
+    "HNSC",
+    "LGG"
+  ],
+  "scope": "Reweight existing frozen top-100 hits; do not retrieve new samples or change ranks.",
+  "grouping": "Connected components of GSEs co-assigned to a GSM and explicit GEO SubSeries/SuperSeries relations. Unsampled linked parent/child nodes may join components.",
+  "not_grouping_on": "Disease, pathway scores, affiliation links, shared publications, or mere similarity.",
+  "primary_weight": "For query with M linked study groups and n_g retrieved hits in group g, each hit gets 1/(M*n_g). Average raw 50-score profiles; no within-group L2 normalization.",
+  "reference": "Original 100-hit arithmetic mean, each hit weight 1/100.",
+  "representative_sensitivity": "Highest-ranked saved hit in each linked study group, equal group weight. No replacement from outside the top 100.",
+  "evaluation": "Pearson/Spearman across the same 50 Hallmark coordinates and cosine of query versus each aggregate profile; descriptive, not independent validation.",
+  "repeated_material": "Retain and flag audit duplicate-person/specimen candidates. Study balancing does not deduplicate donors or prove cohort independence.",
+  "uncertainty": "No confidence intervals or p-values; groups can overlap biologically and are selected by retrieval."
+}

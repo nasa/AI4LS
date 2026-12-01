@@ -1,0 +1,14 @@
+query_cancer,split,study_exposure,hit_count
+BRCA,train,seen_study,66
+BRCA,unseen,unseen_study,18
+BRCA,val,seen_study,16
+HNSC,train,seen_study,65
+HNSC,unseen,seen_study,5
+HNSC,unseen,unseen_study,16
+HNSC,val,seen_study,14
+LGG,train,seen_study,73
+LGG,unseen,unseen_study,3
+LGG,val,seen_study,24
+LUAD,train,seen_study,69
+LUAD,unseen,unseen_study,9
+LUAD,val,seen_study,22
