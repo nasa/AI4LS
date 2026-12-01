@@ -1,0 +1,11 @@
+{
+  "mask_ratio": 0.15,
+  "learning_rate": 0.0001,
+  "weight_decay": 0,
+  "warmup_ratio": 0.05,
+  "grad_clip_norm": 1,
+  "batch_size": 4,
+  "epochs": 20,
+  "patience": 5,
+  "seed": 42
+}

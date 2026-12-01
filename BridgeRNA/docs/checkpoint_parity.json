@@ -1,0 +1,43 @@
+{
+  "status": "passed",
+  "device": "cuda:0",
+  "parameters": 45593601,
+  "checkpoint_tensor_identity": true,
+  "source_training_definition_parity": true,
+  "input": "deterministic synthetic full-vocabulary log1p values, with and without 15% mask",
+  "comparisons": {
+    "unmasked": {
+      "prediction_shape": [
+        1,
+        15165
+      ],
+      "embedding_shape": [
+        1,
+        512
+      ],
+      "prediction_max_abs_difference": 0.0,
+      "embedding_max_abs_difference": 0.0,
+      "training_definition_max_abs_difference": 0.0
+    },
+    "masked": {
+      "prediction_shape": [
+        1,
+        15165
+      ],
+      "embedding_shape": [
+        1,
+        512
+      ],
+      "prediction_max_abs_difference": 0.0,
+      "embedding_max_abs_difference": 0.0,
+      "training_definition_max_abs_difference": 0.0
+    }
+  },
+  "imputation_preserves_observed": true,
+  "TPM_source_arithmetic_exact": true,
+  "elapsed_seconds": 12.790869075000046,
+  "host_python": "3.11.18 (main, Nov 24 2026, 16:57:34) [Clang 23.1.3 ]",
+  "torch": "2.12.0+cu130",
+  "validation_host_shim": false,
+  "original_checkpoint_sha256": "f3491beaa697a0408dc1daeb6f8d648566bd46bafc6e44938d723e7ffc325541"
+}

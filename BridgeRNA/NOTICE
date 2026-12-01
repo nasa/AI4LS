@@ -1,0 +1,16 @@
+BridgeRNA was developed at NASA Ames Research Center with support from NASA's
+Biological and Physical Sciences Division.
+
+NASA software release identifier, approved copyright/public-domain statement,
+model-weight license, and any required contractor/third-party notices:
+[CONFIRM BEFORE PUBLICATION]. This notice does not grant a license or imply
+NASA endorsement of downstream applications.
+
+The release architecture is copied from the development inference implementation.
+The original training file includes Google Research Apache-2.0 notices and legacy
+SLiMPerformer code. That full legacy implementation is not redistributed here.
+The development architecture retains the historical ExpressionPerformer class
+name but the released checkpoint uses PyTorch dense scaled-dot-product attention.
+Review source provenance and any required upstream attribution before publication.
+Ensembl ortholog and GENCODE exon-length resource redistribution terms and
+annotation provenance also require confirmation; no rights grant is assumed.
