@@ -22,9 +22,10 @@ Validation: see `docs/VALIDATION.md` for installation, test, checkpoint parity,
 preprocessing, example and notebook results, plus remaining limitations. Local
 validation does not reproduce all published or manuscript benchmark experiments.
 
-**Do not submit or merge until BridgeRNA-specific NASA authorization, code/weight
-weight/head terms, annotation redistribution and applicable attribution are
-confirmed.** Source code uses Apache-2.0.
+**Record the applicable institutional release coverage through the existing NASA
+workflow before the official release.** Source code, weights
+and the frozen Hallmark head use Apache-2.0. Third-party annotation terms remain
+with their original providers.
 
 # Commands after approval
 

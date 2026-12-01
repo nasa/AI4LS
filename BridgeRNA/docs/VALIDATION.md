@@ -56,8 +56,9 @@ dtypes; the final comparison uses identical float32 inputs and matches exactly.
   BENCHMARK_VALIDATION.md and benchmarks/validation.json for detailed status.
 - Synthetic tests verify software/numerical compatibility, not biological accuracy,
   clinical suitability or pretraining study independence.
-- Model-weight terms, annotation redistribution, citations and NASA release
-  authorization remain unresolved. See RELEASE_CHECKLIST.md.
+- Apache-2.0 is selected for code, weights and the Hallmark head. The institutional
+  release reference and public citation remain unrecorded. Annotation terms and
+  provenance limits are documented in ANNOTATION_RESOURCES.md.
 
 ## Reproduce
 

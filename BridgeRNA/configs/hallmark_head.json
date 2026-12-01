@@ -7,5 +7,6 @@
   "selection": "donor-grouped five-fold CV; final refit on full GTEx cohort",
   "TCGA_OSDR_fit": false,
   "target": "GTEx-standardized within-sample rank-mean Hallmarks",
-  "redistribution_approval": "pending"
+  "license": "Apache-2.0",
+  "license_selection": "Project lead instruction; institutional release record tracked separately"
 }

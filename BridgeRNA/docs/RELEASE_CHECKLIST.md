@@ -5,9 +5,10 @@
 - [x] Scope: inference, imputation, embeddings, downstream examples and the benchmark suite.
 - [x] Keep exact model behavior and checkpoint compatibility; numerical parity validated.
 - [x] Keep weights outside Git in a separate local Hugging Face staging directory.
-- [x] Include compact vocabulary, ortholog and length resources for reproducibility,
-  subject to confirming their existing redistribution terms and attribution.
-- [x] Use Apache-2.0 for the source code, as directed by the project lead.
+- [x] Include compact vocabulary, ortholog and length resources with source
+  provenance and original terms documented in ANNOTATION_RESOURCES.md.
+- [x] Use Apache-2.0 for source code, backbone weights and the frozen Hallmark
+  head, as directed by the project lead.
 - [x] Use the author order and affiliations supplied by the project lead (AUTHORS.md).
 - [x] Funding confirmed by the project lead: NASA's Biological and Physical
   Sciences Division (BPS); development at NASA Ames Research Center.
@@ -21,13 +22,12 @@ Existing approvals can be cited if the release owner confirms their coverage.
 
 - [ ] Record the applicable NASA authorization/identifier and coverage of this
   source release, model weights and optional frozen Hallmark head.
-- [ ] Confirm weight/head distribution terms and any additional required notices.
-  The source-code LICENSE is Apache-2.0; institutional release coverage and
-  third-party attribution are recorded separately.
-- [ ] Confirm the existing dataset/annotation redistribution and attribution
-  review covers the supplied resources and training-derived artifacts.
-- [ ] Obtain explicit approval for the Git push/PR and Hugging Face upload before
-  performing those public actions.
+- [x] Record Apache-2.0 weight/head terms and retain third-party attribution
+  separately from the BridgeRNA license.
+- [x] Document Ensembl/GENCODE access terms and attribution. Exact annotation
+  release identifiers remain limited by the available source provenance.
+- [x] Git branch push authorized by the project lead.
+- [ ] PR creation and Hugging Face upload require separate explicit instructions.
 
 ## Documentation and deployment follow-ups
 

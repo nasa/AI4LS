@@ -26,6 +26,9 @@
     "text_source": "https://raw.githubusercontent.com/NASA-IMPACT/NASA-IBM-Lunar-Foundation-Model/main/LICENSE",
     "sha256": "9b00f43643ca3c0f99c0d4345ea6182735c0a1897b2e2681593012238cb70150",
     "selected_by": "project lead",
-    "scope": "source code; separate model/head and annotation terms"
-  }
+    "scope": "source code, pretrained backbone weights and frozen Hallmark head"
+  },
+  "model_weight_license": "Apache-2.0",
+  "hallmark_head_license": "Apache-2.0",
+  "institutional_release_reference": "not recorded; not inferred from license selection"
 }
