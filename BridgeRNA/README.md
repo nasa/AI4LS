@@ -175,4 +175,5 @@ a public citation will be added when available.
 
 ## License
 
-License terms are being finalized. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Source code is licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) for
+attribution. Model weights and third-party resources have separate release terms.
