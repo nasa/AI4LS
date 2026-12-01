@@ -175,5 +175,6 @@ a public citation will be added when available.
 
 ## License
 
-Source code is licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) for
-attribution. Model weights and third-party resources have separate release terms.
+Source code, pretrained weights and the frozen Hallmark head are licensed under
+[Apache 2.0](LICENSE). See [NOTICE](NOTICE) for attribution and
+[annotation resources](docs/ANNOTATION_RESOURCES.md) for third-party terms.
