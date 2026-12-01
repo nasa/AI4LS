@@ -5,7 +5,8 @@ Add BridgeRNA inference and downstream research package
 # Proposed description
 
 Add BridgeRNA as a self-contained Python project under `BridgeRNA/`, preserving
-other AI4LS projects. The package loads the native frozen PyTorch checkpoint,
+other AI4LS projects. Remove the obsolete BIOFM project as explicitly requested
+by the project lead. The package loads the native frozen PyTorch checkpoint,
 prepares explicit species-aware gene inputs, reconstructs masked expression,
 extracts sample embeddings and supports frozen-backbone prediction heads.
 
