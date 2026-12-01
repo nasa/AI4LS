@@ -1,0 +1,26 @@
+{
+  "gsm_a": "GSM5929673",
+  "gsm_b": "GSM6559656",
+  "shared_specimen_label": "BC.97359",
+  "shared_count_header_identifier": "CUAC1437_human",
+  "rule": "Conservative reviewed specimen link: same specimen identifier plus exactly identical count vectors in stored row order",
+  "gene_mapping_limit": "Gene identifier namespaces differ; no exhaustive symbol-to-Entrez mapping is asserted",
+  "sources": [
+    {
+      "gsm": "GSM5929673",
+      "url": "https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM5929nnn/GSM5929673/suppl/GSM5929673_CUAC1437_counts.txt.gz",
+      "compressed_file_sha256": "8ed03169928c8c69599e1918b4c6c1cc4397aa0f119aacf56e1bc47c1d99f12f",
+      "count_rows": 23191,
+      "ordered_counts_sha256": "00be161dea4f34450b7c576145f6e72b18ab3978a880ecdf709010dcc1531955",
+      "gene_id_namespace": "symbols"
+    },
+    {
+      "gsm": "GSM6559656",
+      "url": "https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM6559nnn/GSM6559656/suppl/GSM6559656_CUAC1437_counts.txt.gz",
+      "compressed_file_sha256": "046b1187c6ccfd4057617f14bf332f849fab3320f531e7c3519993ff04e91bcd",
+      "count_rows": 23191,
+      "ordered_counts_sha256": "00be161dea4f34450b7c576145f6e72b18ab3978a880ecdf709010dcc1531955",
+      "gene_id_namespace": "Entrez IDs"
+    }
+  ]
+}

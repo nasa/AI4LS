@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "hit_records": 400,
+  "unique_gsm": 354,
+  "samples_and_study_groups_per_query": 100,
+  "source_hashes_and_evidence_match": true,
+  "ranks_and_scores_unchanged": true,
+  "LGG_selection_unchanged": true,
+  "cosine_absolute_tolerance": 1e-12
+}

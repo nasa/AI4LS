@@ -1,0 +1,27 @@
+{
+  "created_utc": "2026-11-14T04:40:37.567333+00:00",
+  "input_sha256": {
+    "results/study_capped_retrieval_specimen_links/all_hits.csv": "a909d19d865646a865c9e0c4c22e3d5386ab0e27bb85c591a15c5cc7c50bed4c",
+    "results/study_capped_retrieval_specimen_links/metadata/all_hits_metadata.csv": "b21404c6a760c14968ebade018b4732cbece4014aeab048d281f1d2b9135ea37",
+    "results/study_capped_retrieval_specimen_links/metadata_review/sample_annotation_decisions.csv": "9f85a8b78fd75c040b3a2afd43ea166489524f6d3bf34991d09ec74dfc712b38",
+    "results/study_capped_retrieval_specimen_links/metadata_review/query_hit_annotation_decisions.csv": "3e4b35b7f1b6c07d0c5165be90864b16f696f902617a34aa43a1e9edb0fe4805",
+    "results/study_capped_retrieval_specimen_links/metadata/provenance.json": "e0cbbb989c3b90a93604bf2cda9369eb73ed788ce94f947c7f5561bed413fbc2",
+    "results/study_capped_retrieval_specimen_links/metadata/samples_all_sources.jsonl": "763d6a23ea4b737989ab87913e492894bf927eb5717d7b59bbf799ea640b0693",
+    "results/study_capped_retrieval_specimen_links/metadata/geo_studies_all_fields.jsonl": "60569648d67ef96140d5d2ec924e12448a2095f313dbf8d300580b59642949ce"
+  },
+  "script_sha256": "38241fb20e6c4ecd9b4abddc5125d748add3bc9fefb7d94976181cd99d8efb23",
+  "annotation_method": "Codex review of source sample metadata; curated decisions are explicit input, no automatic keyword disease classifier",
+  "source_priority": [
+    "Sample title/source/characteristics/description",
+    "Sample-specific protocols",
+    "Matched study design and source annotations as qualified support"
+  ],
+  "sampling": "Frozen corrected one-per-linked-study panels, 100 each; 397 unique GSMs across 400 query-hit rows",
+  "limitations": [
+    "Metadata review, not clinical/pathology adjudication",
+    "Context-supported calls retain moderate confidence",
+    "No tissue/culture inference from external In Vitro labels alone",
+    "No new inference, retrieval, cohort selection or donor deduplication",
+    "Original assay-mix and biological-overlap limitations remain"
+  ]
+}

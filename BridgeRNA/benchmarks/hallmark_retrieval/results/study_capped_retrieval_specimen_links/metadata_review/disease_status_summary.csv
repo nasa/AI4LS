@@ -1,0 +1,5 @@
+query_cancer,Tumor-associated,Non-tumor,Precursor/dysplastic lesion,Unresolved/mixed
+BRCA,96,2,1,1
+LUAD,84,14,1,1
+HNSC,87,13,0,0
+LGG,38,61,0,1

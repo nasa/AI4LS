@@ -1,0 +1,30 @@
+{
+  "status": "passed",
+  "queries": [
+    "BRCA",
+    "LUAD",
+    "HNSC",
+    "LGG"
+  ],
+  "hits_per_query": 100,
+  "unique_groups_per_query": {
+    "BRCA": 100,
+    "HNSC": 100,
+    "LGG": 100,
+    "LUAD": 100
+  },
+  "unique_gsm_per_query": {
+    "BRCA": 100,
+    "HNSC": 100,
+    "LGG": 100,
+    "LUAD": 100
+  },
+  "selected_series_relationship_records_complete": true,
+  "selection_stable_after_relationship_expansion": true,
+  "deterministic_ranking_and_ties": true,
+  "old_results_overwritten": false,
+  "new_identity_audit_performed": false,
+  "sample_relationship_links_checked": 5744,
+  "selected_sample_relationship_conflicts": 0,
+  "reviewed_breast_count_files_checked": true
+}

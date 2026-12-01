@@ -1,4 +1,4 @@
-"""Runnable synthetic API example; not a scientific evaluation."""
+"""Train a prediction head on synthetic inputs with a frozen BRIDGE backbone."""
 import argparse
 import numpy as np
 import torch

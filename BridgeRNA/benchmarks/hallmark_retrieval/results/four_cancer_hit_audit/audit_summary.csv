@@ -1,0 +1,5 @@
+cancer,query_patients,hit_rows,unique_gsm,recorded_series_groups,distinct_gse_accessions,query_identifier_matches,exact_quantized_embedding_matches,near_identical_embedding_flags,sample_tcga_barcode_flags,study_review_required_hits,full_geo_sample_tcga_mentions,tcga_methods_reference_only_hits,full_geo_sample_fetch_failures,hits_with_original_cohort_evidence,hits_without_original_cohort_evidence,largest_recorded_series_group_hits,max_nearest_query_embedding_cosine
+BRCA,1093,100,100,30,34,0,0,0,0,0,10,10,0,46,54,15,0.9986302852630615
+LUAD,516,100,100,35,42,0,0,0,0,0,2,2,0,39,61,14,0.9989209771156311
+HNSC,502,100,100,35,40,0,0,0,0,0,0,0,0,26,74,12,0.9989974498748779
+LGG,514,100,100,13,14,0,0,0,0,0,1,1,0,5,95,53,0.9991053342819214

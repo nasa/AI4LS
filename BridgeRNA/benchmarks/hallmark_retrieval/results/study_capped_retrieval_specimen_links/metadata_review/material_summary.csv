@@ -1,0 +1,5 @@
+query_cancer,Human tissue/primary material,Xenograft,Cell culture,Organoid/spheroid,Biological mixture,Material unresolved
+BRCA,86,12,0,0,1,1
+LUAD,96,1,1,0,0,2
+HNSC,88,5,4,1,0,2
+LGG,52,0,33,14,0,1

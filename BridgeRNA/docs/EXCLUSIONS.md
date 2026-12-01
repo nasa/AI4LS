@@ -18,8 +18,8 @@ The release is an intentionally selected, local candidate rather than a mirror.
 | Raw `data/`, ARCHS4/TCGA/GTEx/OSDR datasets | Excluded: size, privacy/access/redistribution terms, and unnecessary for installation. |
 | `embeddings/`, benchmark `work/`, large arrays | Excluded: derived caches, no duplication. |
 | `research/`, `research_archive/`, manuscript, internal reports | Excluded: exploratory, unpublished or unapproved material; no blind notebook migration. |
-| Benchmark pipelines | Inspected, not blindly copied: most bind private cohorts and worktree caches. Portable masked-only evaluator and exact source protocol config supplied. Full historical comparison requires separately approved assets. |
-| Benchmark figures, presentations, technical report | Not included: no explicit publication approval established; no scientific figure or report invented. |
+| Benchmark pipelines | Included with resource/module paths adapted and recorded in benchmark_source_manifest.csv. Raw data, weights and large caches remain external. |
+| Benchmark figures and notebooks | Included with saved evidence at the user’s request. Presentation assets, internal notes and manuscript drafts remain excluded. |
 | Third-party model trees/checkpoints (BulkFormer etc.) | Excluded: separate provenance, licenses, dependencies and weight access. |
 | Root requirements/environment | Excluded: broad 219-package research environment; curated core/optional dependencies used instead. |
 | `.git`, `.agents`, `.codex`, `.vscode`, credentials, `.env`, tracking logs | Excluded: private/internal or irrelevant to runtime. |

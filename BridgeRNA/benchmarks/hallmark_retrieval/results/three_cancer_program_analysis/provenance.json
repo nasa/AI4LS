@@ -1,0 +1,44 @@
+{
+  "created_utc": "2026-11-14T03:09:59.137626+00:00",
+  "inputs_sha256": {
+    "identity_audit_all_hits": "eefe50e9270749b4972cc00f3fd189b24909586d67f64b8aa12151288a9bf61f",
+    "tcga_centroid_hallmark_profiles.csv": "17242b96d4c7422cd3f0cd15dddf6bb5e78b782f40a8e5288b7db41305b4967c",
+    "tcga_hallmark_scores.float32.npy": "7977f5e39201bce617957f1a1fe6ca1d990220169bac38bc2d427a5bdf2b688f",
+    "archs4_hallmark_scores.float32.npy": "77b0bd7ae28d088a831428c8365807464f58a692b54cafce0e98d809bd00ca4f",
+    "top100_centroid_hallmark50_cosine.parquet": "ea3e138df8e0fdf37f451e16761e6b2cd0ed29712910e9e6f90bfe9b16123172",
+    "tcga_query_manifest.parquet": "5c78eff448c1f0e5e1c68ab59d02f1e2db07df752436e9b303f70aa58bcc3d64",
+    "archs4_query_database_manifest.parquet": "fb58a44a3f3ca4f8528fa9d30da3526fef2076a9425a8f863c8eceeb74b846e2"
+  },
+  "script_sha256": "b4d46a4b15ab1d7e5935fb877de8d4f05eff8f76380d5a97a21b3a52bd980d59",
+  "plan": {
+    "primary_cases": [
+      "BRCA",
+      "LUAD",
+      "HNSC"
+    ],
+    "contrasting_case_rule": "Largest mean raw cosine distance to the other 31 cancer centroid profiles, among candidates outside the three primary cases; ties broken alphabetically.",
+    "selection_status": "Exploratory data-derived case selection, not an independently selected validation panel.",
+    "raw_contribution": "unit(query)[j] * unit(hit)[j]; exact signed cosine decomposition",
+    "specificity_contribution": "(unit(query)[j] - mean(unit(other 31 cancer centroids))[j]) * unit(hit)[j]",
+    "specificity_endpoint": "own query cosine minus equally weighted mean cosine to the other 31 centroids; descriptive and selection-conditioned",
+    "generic_profile": "Equally weighted raw mean of 32 cancer centroids, subsequently normalized for cosine",
+    "example_selection": "Per case: first two ranked same-cancer-associated and other-cancer-associated hits, plus first nonmalignant/experimental hit if present. Never select on attribution patterns.",
+    "metadata_groups": "Literal descriptions only; numeric histology codes not decoded; uncertain site/subtype retained as related/ambiguous.",
+    "original_top100_ranks_changed": false
+  },
+  "contrasting_case": "LGG",
+  "font_file": "external_assets",
+  "model_inference_rerun": false,
+  "head_refit": false,
+  "retrieval_rerun": false,
+  "limitations": [
+    "All hit-specific results are conditioned on selection by the same Hallmark cosine scores.",
+    "No independent expression-based confirmation of the retrieved sample pathways was performed.",
+    "Scores predict GTEx-standardized rank means; signs are not direct measurements of pathway activation.",
+    "Metadata grouping is a conservative literal description proxy, not independent pathology.",
+    "Other-cancer centroid comparisons are descriptive and do not estimate held-out diagnostic accuracy.",
+    "Fourth-case selection is data-derived within these 32 cached profiles and is not a universal biological outlier claim.",
+    "Identity/GEO audit coverage is recorded per hit; negative screens do not prove biological independence.",
+    "Equal weight per recorded series group does not resolve nested GSEs or biological duplicates."
+  ]
+}
