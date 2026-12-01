@@ -1,0 +1,12 @@
+{
+  "model_input": "natural log1p(TPM)",
+  "num_genes": 15165,
+  "gene_order": "canonical_genes.csv; token_id is one-based metadata, tensor positions are zero-based",
+  "mask_token": -10,
+  "zero_is_missing": false,
+  "species_embedding": false,
+  "canonical_genes_sha256": "1dbe9a5753e5982b3ddb383f35e92ce5795c21fc054fff685514831c8dadbb8d",
+  "mouse_mapping": "one-to-one mouse-to-human orthologs; use mouse exon lengths before mapping",
+  "counts_denominator": "Document the genes contributing to TPM normalization; bundled helper uses all supplied valid-length genes before ortholog restriction",
+  "output": "unconstrained predicted natural log1p(TPM); no automatic clipping or TPM renormalization"
+}

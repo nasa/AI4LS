@@ -1,0 +1,2 @@
+# Core dependencies are defined once in pyproject.toml.
+-e .
