@@ -13,6 +13,9 @@ from typing import List, Dict, Tuple
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# gRPC's default receive limit is 4 MB per message; one chunk of a raw study (~57k genes) is ~40-50 MB
+MAX_MESSAGE_BYTES = 1024 * 1024 * 1024
+
 
 class DataServiceClient:
     """Client for data service with multi-dataset support"""
@@ -47,7 +50,10 @@ class DataServiceClient:
             logger.error("  python regenerate_data_service_proto.py")
             raise
         
-        self.channel = grpc.insecure_channel(self.service_url)
+        self.channel = grpc.insecure_channel(self.service_url, options=[
+            ("grpc.max_receive_message_length", MAX_MESSAGE_BYTES),
+            ("grpc.max_send_message_length", MAX_MESSAGE_BYTES),
+        ])
         self.multi_stub = self.data_service_pb2_grpc.MultiDatasetServiceStub(self.channel)
 
     def convert_feature_names(self, dataset_id: str) -> Dict:
@@ -336,9 +342,34 @@ class DataServiceClient:
         """Close the channel"""
         self.channel.close()
 
+    def upload_dataframe(self, df, dataset_id: str) -> str:
+        """Store a DataFrame in the data service under dataset_id (parquet, so the sample index and
+        column types are kept; also written to its disk, so it survives a data service restart).
+        Returns the dataset id."""
+        from io import BytesIO
+        if not hasattr(self, "data_stub"):
+            self.data_stub = self.data_service_pb2_grpc.DataServiceStub(self.channel)
+        # The request message's name differs between proto versions; look it up from the service definition
+        method = self.data_service_pb2.DESCRIPTOR.services_by_name["DataService"].methods_by_name["UploadDataset"]
+        request_cls = getattr(self.data_service_pb2, method.input_type.name)
+        buf = BytesIO()
+        df.to_parquet(buf, index=True)
+        try:
+            resp = self.data_stub.UploadDataset(
+                request_cls(file_content=buf.getvalue(), format="parquet", dataset_id=dataset_id), timeout=600)
+        except grpc.RpcError as e:
+            raise RuntimeError(f"UploadDataset({dataset_id}) failed: {e.code().name}: {e.details()}") from None
+        if not resp.is_valid:
+            raise RuntimeError(f"UploadDataset({dataset_id}) rejected: {'; '.join(resp.errors)}"
+                               + (" (is the data service updated to accept parquet uploads?)"
+                                  if any("Unsupported format" in e for e in resp.errors) else ""))
+        logger.info(f"✓ Uploaded dataset {resp.dataset_id or dataset_id}: {df.shape}")
+        return resp.dataset_id or dataset_id
+
     def get_dataset(self, dataset_id):
         """Fetch a dataset from the data service (streamed in chunks) as a DataFrame.
-        Works for in-memory datasets too (filtered/converted ones are never written to disk)."""
+        Works for in-memory datasets too (filtered/converted ones are never written to disk).
+        Raises a RuntimeError naming the gRPC status if the fetch fails."""
         import pandas as pd
         from io import BytesIO
 
@@ -346,11 +377,18 @@ class DataServiceClient:
             self.data_stub = self.data_service_pb2_grpc.DataServiceStub(self.channel)
         logger.info(f"Fetching dataset {dataset_id} from data service...")
         request = self.data_service_pb2.GetDatasetRequest(dataset_id=dataset_id)
-        chunks = [chunk.data for chunk in self.data_stub.GetDataset(request, timeout=300)]
+        try:
+            chunks = [chunk.data for chunk in self.data_stub.GetDataset(request, timeout=600)]
+        except grpc.RpcError as e:
+            raise RuntimeError(f"GetDataset({dataset_id}) failed: {e.code().name}: {e.details()}") from None
         if not chunks:
             raise FileNotFoundError(f"Dataset {dataset_id} not found")
-        df = pd.read_parquet(BytesIO(b"".join(chunks)))
-        logger.info(f"✓ Loaded dataset {dataset_id}: {df.shape[0]} samples × {df.shape[1]} features")
+        # Each chunk is a complete parquet file (a slice of rows), so read them one by one;
+        # joining the bytes only worked when the whole dataset fit in one chunk
+        parts = [pd.read_parquet(BytesIO(c)) for c in chunks]
+        df = parts[0] if len(parts) == 1 else pd.concat(parts, axis=0)
+        logger.info(f"✓ Loaded dataset {dataset_id}: {df.shape[0]} samples × {df.shape[1]} features "
+                    f"({len(chunks)} chunk{'s' if len(chunks) != 1 else ''})")
         return df
 
 

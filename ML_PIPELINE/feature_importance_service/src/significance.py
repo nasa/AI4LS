@@ -89,7 +89,8 @@ def _single_thread(est):
     """Inside the null loop run estimators single-threaded (parallelism is across permutations)."""
     try:
         params = est.get_params()
-        upd = {k: 1 for k in params if k == "n_jobs" or k.endswith("__n_jobs")}
+        # only where n_jobs is set to use several cores (None already means one; setting it can warn)
+        upd = {k: 1 for k, v in params.items() if (k == "n_jobs" or k.endswith("__n_jobs")) and v not in (None, 1)}
         if upd:
             est.set_params(**upd)
     except Exception:

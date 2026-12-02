@@ -116,6 +116,14 @@ class PipelineConfig(BaseModel):
     cv_repeats: int = Field(default=1, ge=1, le=20)
     cv_scoring: Literal["f1_weighted", "accuracy", "roc_auc", "balanced_accuracy"] = "f1_weighted"
     param_grids: Optional[Dict[str, Any]] = None  # e.g. {"svm": {"C": [0.1, 1]}}; overrides the default grid per algorithm
+    # Study effects. Many genes differ mostly between OSD studies (strain, age, mission, lab), and the CV
+    # filter on pooled data picks those. center_by_study=True: genes are picked by their variability within
+    # studies, and the ML models (and their feature importance) get log2 CPM centered within each study, so
+    # they can only use within-study differences. DESeq2 and CRISP get the raw counts of the same genes.
+    center_by_study: bool = False
+    center_min_cpm: float = Field(default=1.0, ge=0)   # candidate genes need median CPM >= this
+    # Leave-one-study-out evaluation of every model: train on all studies but one, test on that one
+    loso_evaluation: bool = True
     reuse_deseq2: bool = True   # reuse DESeq2 from an earlier run with the same data settings (same counts in, same result out)
     coding_only: bool = True
     keep_biotypes: List[str] = ["protein_coding", "lncRNA"]
