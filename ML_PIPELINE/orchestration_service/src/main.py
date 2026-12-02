@@ -606,6 +606,8 @@ def _data_settings(request: PipelineRequest) -> dict:
         "keep_biotypes": sorted(getattr(cfg, "keep_biotypes", None) or ["protein_coding"]) if coding_only else None,
         "target_column": cfg.target_column,
         "min_features": cfg.min_features or 0,
+        **({"center_by_study": True, "center_min_cpm": float(cfg.center_min_cpm)}
+           if getattr(cfg, "center_by_study", False) else {}),
     }
 
 
@@ -759,7 +761,7 @@ def _add_environment_column(df, column: str, dataset_chain: List[str], pipeline_
             try:
                 ids = [str(i) for i in data_client.get_dataset(did).index]
             except Exception as e:
-                fetch_errors[f"{osd}->{did}"] = f"{type(e).__name__}: {str(e)[:120]}"
+                fetch_errors[f"{osd}->{did}"] = str(e)[:300]
                 logger.warning(f"Pipeline {pipeline_id}: couldn't fetch study dataset {did} (OSD {osd}): {e}")
                 continue
             example_ids[osd] = ids[:2]
@@ -794,6 +796,76 @@ def _add_environment_column(df, column: str, dataset_chain: List[str], pipeline_
                      f"(the run started from a dataset_id). Non-numeric columns in the final dataset: {other[:10]}. "
                      f"Set causal.environment_column to the column that identifies the study.")
 
+
+
+_sample_study_cache: Dict[tuple, Dict[str, str]] = {}   # (OSD -> study dataset ids) -> {sample id: study}
+
+
+def _sample_studies_for(index, dataset_chain: List[str], study_datasets: Optional[Dict[str, str]],
+                        pipeline_id: str) -> Dict[str, str]:
+    """{sample id: OSD study} for the samples in `index`, the same way CRISP labels them. Cached per set of
+    studies, since the per-study datasets are large. {} when there is only one study."""
+    key = tuple(sorted((study_datasets or {}).items()))
+    cached = _sample_study_cache.get(key) if key else None
+    if cached is not None and all(str(i) in cached for i in index):
+        return {str(i): cached[str(i)] for i in index}
+    df, _ = _add_environment_column(pd.DataFrame(index=index), "source_dataset", dataset_chain or [],
+                                    pipeline_id, study_datasets)
+    mapping = {str(i): str(v) for i, v in df["source_dataset"].items() if pd.notna(v)}
+    if key:
+        _sample_study_cache[key] = {**(cached or {}), **mapping}
+    return mapping
+
+
+def _gene_columns(df, protected) -> List[str]:
+    """Numeric columns that are genes (not the target/factor column or sample metadata)."""
+    return [c for c in df.select_dtypes(include="number").columns
+            if c not in protected and c not in _NON_GENE_COLUMNS and not str(c).startswith(_METADATA_PREFIXES)]
+
+
+def _study_labels(index, studies: Dict[str, str]) -> pd.Series:
+    return pd.Series([studies.get(str(i)) for i in index], index=index)
+
+
+def _select_genes_within_study(df, studies: Dict[str, str], n_genes: int, min_cpm: float, protected):
+    """Replacement for the CV filter when center_by_study is on: the n_genes genes that vary most WITHIN
+    studies (SD of log2 CPM after subtracting each study's mean), among genes with median CPM >= min_cpm.
+    Samples without a study label are dropped. Returns (counts of the chosen genes plus the numeric
+    non-gene columns, library sizes over all genes, info)."""
+    import numpy as np
+    labels = _study_labels(df.index, studies)
+    dropped = int(labels.isna().sum())
+    df, labels = df[labels.notna()], labels[labels.notna()]
+    genes = _gene_columns(df, protected)
+    X = df[genes].astype(float)
+    lib = X.sum(axis=1)
+    cpm = X.div(lib.replace(0, np.nan), axis=0) * 1e6
+    centered = np.log2(cpm + 1)
+    centered = centered - centered.groupby(labels.to_numpy()).transform("mean")
+    sd = centered.std(axis=0)
+    candidates = cpm.median(axis=0) >= min_cpm
+    chosen = sd[candidates].sort_values(ascending=False).head(n_genes).index.tolist()
+    other = [c for c in df.columns if c not in genes and pd.api.types.is_numeric_dtype(df[c])]
+    info = {"genes_before": len(genes), "candidates": int(candidates.sum()), "genes_after": len(chosen),
+            "samples_dropped": dropped, "studies": int(labels.nunique())}
+    return df[chosen + other], lib, info
+
+
+def _within_study_centered(counts, studies: Dict[str, str], lib, protected):
+    """log2 CPM (library sizes over all genes, from before the gene filter) with each study's mean
+    subtracted per gene, plus the numeric non-gene columns (the target). For the ML models."""
+    import numpy as np
+    labels = _study_labels(counts.index, studies)
+    counts, labels = counts[labels.notna()], labels[labels.notna()]
+    genes = _gene_columns(counts, protected)
+    X = counts[genes].astype(float)
+    lib = lib.reindex(counts.index) if lib is not None else None
+    if lib is None or lib.isna().any():
+        lib = X.sum(axis=1)                       # sample ids changed: fall back to the chosen genes
+    L = np.log2(X.div(lib.replace(0, np.nan), axis=0) * 1e6 + 1)
+    L = L - L.groupby(labels.to_numpy()).transform("mean")
+    other = [c for c in counts.columns if c not in genes and pd.api.types.is_numeric_dtype(counts[c])]
+    return pd.concat([L, counts[other]], axis=1)
 
 def _decode_condition(df, column: str, factor_values: List[str], pipeline_id: str):
     """The data service stores the condition as numbers: 1 = factor_values[0], 0 = factor_values[1]
@@ -846,11 +918,17 @@ def _run_crisp_step(job: "PipelineJob", request: PipelineRequest, dataset_id: st
                     f"({getattr(code, 'name', type(e).__name__)}: {detail}). It existed when the models were "
                     "trained, so the data service most likely restarted during this run and lost its in-memory "
                     "datasets: check `docker compose ps` / `docker compose logs data_service`, then rerun.")}
+            known = getattr(job, "sample_studies", None)
+            if known and causal.environment_column not in df.columns:
+                df = df.copy()
+                df[causal.environment_column] = [known.get(str(i)) for i in df.index]
+                df = df[df[causal.environment_column].notna()]
             try:
                 df, env_note = _add_environment_column(df, causal.environment_column,
                                                        dataset_chain or [dataset_id], pipeline_id, study_datasets)
             except ValueError as e:
                 return {"success": False, "error": str(e)}
+            job.sample_studies = {str(i): str(v) for i, v in df[causal.environment_column].items() if pd.notna(v)}
             df = _decode_condition(df, group_column, factor_values, pipeline_id)
             result = causal_client.run_crisp(
                 df, analysis_id=f"{pipeline_id[:8]}_{cache_key[-6:]}", group_column=group_column,
@@ -893,6 +971,9 @@ def _execute_pipeline(job: PipelineJob):
         transformed_id = request.dataset_id
         dataset_chain = [transformed_id] if transformed_id else []   # every dataset this run produced, in order
         study_datasets: Dict[str, str] = {}                           # OSD id -> that study's downloaded dataset
+        study_labels: Dict[str, str] = {}                             # sample id -> OSD study
+        lib_sizes = None                                              # per-sample library sizes (center_by_study)
+        protected = {c for c in (request.config.target_column, request.config.factor_name) if c}
         if request.osd_ids and not request.dataset_id:
             osd_ids_list = [i.strip() for i in request.osd_ids.split(',') if i.strip()]
             logger.info(f"Pipeline {pipeline_id}: Downloading and combining OSD datasets {osd_ids_list}...")
@@ -965,8 +1046,28 @@ def _execute_pipeline(job: PipelineJob):
                                     if removed else ""),
                       "progress_percent": 24})
 
-        # ── CV-based feature filtering ──
-        if request.config.min_features and request.config.min_features > 0:
+        # ── Gene filter: within-study variability (center_by_study) or CV on the pooled data ──
+        if getattr(request.config, "center_by_study", False):
+            n_genes = request.config.min_features or 1000
+            job.emit({"status": "filtering", "progress_percent": 25,
+                      "message": f"Selecting the {n_genes} genes that vary most within studies..."})
+            full = data_client.get_dataset(transformed_id)
+            study_labels = _sample_studies_for(full.index, dataset_chain, study_datasets, pipeline_id)
+            if len(set(study_labels.values())) < 2:
+                raise RuntimeError("center_by_study needs samples from at least two OSD studies "
+                                   f"(found {len(set(study_labels.values()))})")
+            counts, lib_sizes, info = _select_genes_within_study(
+                full, study_labels, n_genes, request.config.center_min_cpm, protected)
+            del full
+            transformed_id = data_client.upload_dataframe(counts, f"withinstudy_{pipeline_id[:8]}")
+            dataset_chain.append(transformed_id)
+            job.emit({"status": "filtering", "progress_percent": 30,
+                      "message": f"Kept {info['genes_after']} of {info['candidates']:,} expressed genes "
+                                 f"(median CPM >= {request.config.center_min_cpm:g}) by within-study variability "
+                                 f"across {info['studies']} studies"
+                                 + (f"; {info['samples_dropped']} samples without a study left out"
+                                    if info["samples_dropped"] else "")})
+        elif request.config.min_features and request.config.min_features > 0:
             logger.info(f"Pipeline {pipeline_id}: Filtering to {request.config.min_features} features by CV...")
             job.emit({"status": "filtering", "message": "Filtering features by CV...", "progress_percent": 25})
 
@@ -1003,6 +1104,19 @@ def _execute_pipeline(job: PipelineJob):
         except Exception as e:
             logger.warning(f"Feature conversion error: {e}")
 
+        # ── The models' data: within-study centered log2 CPM, or the same counts as DESeq2 ──
+        ml_dataset_id = transformed_id
+        trans_list = request.config.trans_list or ""
+        if getattr(request.config, "center_by_study", False):
+            centered = _within_study_centered(data_client.get_dataset(transformed_id), study_labels, lib_sizes,
+                                              protected)
+            ml_dataset_id = data_client.upload_dataframe(centered, f"centered_{pipeline_id[:8]}")
+            # already log2 CPM: drop the models' own log step, keep standardizing
+            trans_list = ",".join(t for t in trans_list.split(",") if t.strip() and t.strip() != "l")
+            job.emit({"status": "converting", "progress_percent": 34,
+                      "message": f"Models get log2 CPM centered within each study ({centered.shape[0]} samples); "
+                                 f"in-model transforms: {trans_list or 'none'}"})
+
         # ── Train the ensemble (log/standardize happen inside each model, fit on the training split) ──
         n_algos = len(request.config.ensemble_algorithms)
         cv_desc = (f"{request.config.cv_folds}-fold CV"
@@ -1022,7 +1136,7 @@ def _execute_pipeline(job: PipelineJob):
             cv_repeats=request.config.cv_repeats,
             cv_scoring=request.config.cv_scoring,
             param_grids=request.config.param_grids,
-            dataset_id=transformed_id,
+            dataset_id=ml_dataset_id,
             algorithms=request.config.ensemble_algorithms,
             target_column=request.config.target_column,
             task_type=request.config.task_type,
@@ -1031,7 +1145,7 @@ def _execute_pipeline(job: PipelineJob):
             test_size=request.config.test_size,
             random_state=request.config.random_state,
             fi_methods=request.config.fi_methods or [],
-            trans_list=request.config.trans_list or "",
+            trans_list=trans_list,
         ):
             ensemble_result = progress
             if progress.get("error_message"):
@@ -1065,7 +1179,7 @@ def _execute_pipeline(job: PipelineJob):
                                  + ")...",
                       "progress_percent": 55 + int(25 * (i - 1) / len(models))})
             fi_result = fi_client.compute_importance(
-                model_id=model_id, dataset_id=transformed_id, methods=fi_methods,
+                model_id=model_id, dataset_id=ml_dataset_id, methods=fi_methods,
                 params={"n_permutations": request.config.fi_n_permutations, "n_repeats": request.config.fi_n_repeats,
                         "alpha": request.config.fi_alpha, "scoring": request.config.fi_scoring,
                         "random_state": request.config.random_state or 42})
@@ -1073,6 +1187,42 @@ def _execute_pipeline(job: PipelineJob):
                 feature_importance_results[model_id] = fi_result.get("importances", {})
             else:
                 logger.warning(f"Failed to compute importance for {model_id}: {fi_result.get('error')}")
+
+        # ── Leave-one-study-out: each model refit on all studies but one, tested on that one ──
+        loso_results = {}
+        if getattr(request.config, "loso_evaluation", False) and (study_labels or len(study_datasets) >= 2):
+            try:
+                if not study_labels:
+                    study_labels = _sample_studies_for(data_client.get_dataset(ml_dataset_id).index,
+                                                       dataset_chain, study_datasets, pipeline_id)
+                n_studies = len(set(study_labels.values()))
+                if n_studies >= 2:
+                    groups_json = json.dumps(study_labels)
+                    for i, model in enumerate(models, start=1):
+                        job.emit({"status": "feature_importance", "progress_percent": 80,
+                                  "message": f"Leave-one-study-out {i}/{len(models)}: {model.get('algorithm')} "
+                                             f"({n_studies} studies)..."})
+                        r = fi_client.compute_importance(model_id=model["model_id"], dataset_id=ml_dataset_id,
+                                                         methods=["leave_one_study_out"],
+                                                         params={"sample_groups": groups_json})
+                        meta = ((r.get("importances") or {}).get("leave_one_study_out") or {}).get("metadata")
+                        if r.get("success") and meta:
+                            loso_results[model["model_id"]] = {
+                                "algorithm": model.get("algorithm"), "test_accuracy": model.get("accuracy"),
+                                **{k: (json.loads(v) if k == "per_study" else v) for k, v in meta.items()}}
+                        else:
+                            logger.warning(f"LOSO failed for {model['model_id']}: {r.get('error')}")
+                    if loso_results:
+                        job.emit({"status": "feature_importance", "progress_percent": 82,
+                                  "message": "Leave-one-study-out accuracy (random split test accuracy): " + "; ".join(
+                                      f"{v['algorithm']} {float(v['loso_accuracy']):.2f} "
+                                      f"({float(v['test_accuracy'] or 0):.2f})" for v in loso_results.values())})
+            except Exception as e:
+                logger.warning(f"Pipeline {pipeline_id}: leave-one-study-out skipped: {e}")
+                job.emit({"status": "feature_importance", "progress_percent": 82,
+                          "message": f"Leave-one-study-out skipped: {e}"})
+        if study_labels:
+            job.sample_studies = study_labels
 
         # ── DESeq2 on the same filtered raw counts ──
         # Its input depends only on the data settings, so runs that share them (e.g. configs that
@@ -1136,6 +1286,16 @@ def _execute_pipeline(job: PipelineJob):
                 job.emit({"status": "causal", "message": f"CRISP error: {e}", "progress_percent": 95})
                 causal_result = {"success": False, "error": str(e)}
 
+        # Each sample's OSD study, for the notebook's per-study diagnostics (box plots, variance sources)
+        sample_studies = getattr(job, "sample_studies", None)
+        if not sample_studies and transformed_id and len(study_datasets) >= 2:
+            try:
+                final_index = data_client.get_dataset(transformed_id).index
+                sample_studies = _sample_studies_for(final_index, dataset_chain, study_datasets, pipeline_id)
+            except Exception as e:
+                logger.warning(f"Pipeline {pipeline_id}: no sample -> study labels for the result: {e}")
+                sample_studies = None
+
         # ── Final result (same shape as before, so the notebook's result cells are unchanged) ──
         job.emit({
             "status": "completed",
@@ -1157,6 +1317,10 @@ def _execute_pipeline(job: PipelineJob):
                 "fi_methods": fi_methods,
                 "fi_n_permutations": request.config.fi_n_permutations, "fi_n_repeats": request.config.fi_n_repeats,
                 "fi_alpha": request.config.fi_alpha, "fi_scoring": request.config.fi_scoring,
+                "center_by_study": getattr(request.config, "center_by_study", False),
+                "center_min_cpm": getattr(request.config, "center_min_cpm", None),
+                "loso_evaluation": getattr(request.config, "loso_evaluation", False),
+                "ml_trans_list": trans_list,
                 "causal": (request.config.causal.model_dump() if hasattr(request.config.causal, "model_dump")
                            else request.config.causal.dict()),
             },
@@ -1164,6 +1328,9 @@ def _execute_pipeline(job: PipelineJob):
             "feature_importance": feature_importance_results,
             "deseq2_results": deseq2_result or {},
             "causal_results": causal_result or {},
+            "sample_studies": sample_studies or {},
+            "loso_results": loso_results,
+            "ml_dataset_id": ml_dataset_id,
             "transformed_dataset_id": transformed_id
         })
         logger.info(f"Pipeline {pipeline_id}: completed")

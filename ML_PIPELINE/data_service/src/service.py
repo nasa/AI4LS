@@ -1061,10 +1061,13 @@ class DataServiceImpl(data_service_pb2_grpc.DataServiceServicer):
     def UploadDataset(self, request, context):
         """Upload dataset (legacy - for backward compatibility)"""
         try:
+            from io import BytesIO
             dataset_id = request.dataset_id or str(uuid.uuid4())
             
-            if request.format == "csv":
-                from io import BytesIO
+            if request.format == "parquet":
+                # keeps the sample index and column types (used by the orchestration service)
+                df = pd.read_parquet(BytesIO(request.file_content))
+            elif request.format == "csv":
                 df = pd.read_csv(BytesIO(request.file_content))
             elif request.format == "json":
                 df = pd.read_json(BytesIO(request.file_content))

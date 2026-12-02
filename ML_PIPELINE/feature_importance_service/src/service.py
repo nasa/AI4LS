@@ -7,6 +7,7 @@ import json
 from typing import Dict
 import time
 import numpy as np
+import pandas as pd
 
 import warnings
 from sklearn.exceptions import ConvergenceWarning
@@ -22,6 +23,7 @@ from src.data_client import DataServiceClient
 from generated import feature_importance_service_pb2, feature_importance_service_pb2_grpc
 from src.importance_methods import FeatureImportanceMethods
 from src.significance import permutation_test
+from src.group_evaluation import leave_one_group_out
 
 logger = logging.getLogger(__name__)
 
@@ -147,6 +149,17 @@ class FeatureImportanceServiceImpl(feature_importance_service_pb2_grpc.FeatureIm
                             "data": "test samples" if X_train is not None else "all samples",
                         }
                 
+                elif method == "leave_one_study_out":
+                    # Not an importance: refits the model with each study held out in turn (all samples used).
+                    # params["sample_groups"]: JSON {sample id: study}. Results go in metadata; no scores.
+                    import json as _json
+                    sample_groups = _json.loads(params.get("sample_groups") or "{}")
+                    groups = pd.Series([sample_groups.get(str(i)) for i in X.index], index=X.index)
+                    res = leave_one_group_out(model, X, y, groups)
+                    scores = []
+                    metadata = {k: (_json.dumps(v) if k == "per_study" else str(v)) for k, v in res.items()}
+                    metadata["execution_time"] = f"{time.time() - start_time:.2f}s"
+
                 elif method == "sequential":
                     scores = self.importance_methods.sequential_feature_selection(
                         model, X, y, n_features_to_select=20, direction='forward', cv=3
