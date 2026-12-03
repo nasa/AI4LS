@@ -7,7 +7,7 @@ Division (BPS).
 
 ## Model
 
-BRIDGE uses a 45.6-million-parameter Transformer with 12 layers, eight attention
+BridgeRNA uses a 45.6-million-parameter Transformer with 12 layers, eight attention
 heads and 512-dimensional gene representations. Learned gene identity vectors
 are combined with sinusoidal expression encodings. Attention uses PyTorch's
 scaled-dot-product implementation with Flash kernels where supported.
@@ -38,21 +38,24 @@ For tests and notebook support, install `python -m pip install -e '.[dev]'`.
 
 ## Load the model
 
-Pretrained weights will be available at
+Pretrained weights are available on Hugging Face at
 [nasa-compbio/NASA-BridgeRNA-Foundation-Model](https://huggingface.co/nasa-compbio/NASA-BridgeRNA-Foundation-Model).
-Until uploaded, use a local model bundle.
 
 ```python
 from bridgerna import from_pretrained
 
-model = from_pretrained("/path/to/model_bundle", device="cuda")
-
-# Once weights are available on Hugging Face:
-# model = from_pretrained("nasa-compbio/NASA-BridgeRNA-Foundation-Model", device="cuda")
+model = from_pretrained("nasa-compbio/NASA-BridgeRNA-Foundation-Model", device="cuda")
 ```
 
-A model bundle contains `model.pt`, `config.json`, `canonical_genes.csv` and
-`preprocessing.json`. Loading verifies the gene order and checkpoint structure.
+The model bundle is automatically downloaded and cached locally. For CPU inference, set `device="cpu"`.
+
+To load a previously downloaded local model bundle:
+
+```python
+model = from_pretrained("/path/to/model_bundle", device="cuda")
+```
+
+A model bundle contains `model.pt`, `config.json`, `canonical_genes.csv` and `preprocessing.json`. Loading verifies the gene order and checkpoint structure.
 
 ## Prepare expression data
 
@@ -111,14 +114,14 @@ Set `normalize=True` for L2-normalized sample embeddings.
 The scripts in `examples/` demonstrate the API with synthetic inputs. Run them
 with `--bundle /path/to/model_bundle --device cuda`.
 
-| File | Purpose |
-| --- | --- |
-| `load_model.py` | Load weights and inspect model dimensions. |
-| `gene_imputation.py` | Reconstruct explicitly masked genes. |
-| `extract_embeddings.py` | Extract sample embeddings. |
-| `train_prediction_head.py` | Train a linear prediction head with the backbone frozen. |
-| `preprocess.py` | Prepare a samples-by-genes CSV and save gene/sample manifests. |
-| `quickstart.ipynb` | Walk through loading, embeddings and imputation. |
+| File                         | Purpose                                                        |
+| ---------------------------- | -------------------------------------------------------------- |
+| `load_model.py`            | Load weights and inspect model dimensions.                     |
+| `gene_imputation.py`       | Reconstruct explicitly masked genes.                           |
+| `extract_embeddings.py`    | Extract sample embeddings.                                     |
+| `train_prediction_head.py` | Train a linear prediction head with the backbone frozen.       |
+| `preprocess.py`            | Prepare a samples-by-genes CSV and save gene/sample manifests. |
+| `quickstart.ipynb`         | Walk through loading, embeddings and imputation.               |
 
 For real prediction tasks, use study-disjoint training and evaluation sets.
 `training/masked_reconstruction.py --help` provides a continued-training recipe.
