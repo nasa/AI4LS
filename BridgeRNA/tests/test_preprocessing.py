@@ -23,5 +23,15 @@ def test_mouse_mapping_uses_mouse_lengths():
  x,a=prepare_expression(pd.DataFrame([[10]],columns=[r['Gene name']]),species='mouse',input_type='counts',lengths={r['Gene name']:1000})
  assert np.isclose(x[0,g.index(r['Human gene name'])],np.log1p(1e6));assert a['matched_canonical_genes']==1
 
+def test_counts_aggregate_mapped_mouse_symbols_before_tpm_and_audit():
+ ids=['ENSMUSG00000062991','ENSMUSG00000118541','ENSMUSG00000000001']
+ f=pd.DataFrame([[10,20,30]],columns=ids)
+ x,a=prepare_expression(f,species='mouse',input_type='counts',gene_id_type='ensembl',lengths={'Nrg1':1000,'Gnai3':2000})
+ assert a['aggregated_duplicate_genes']=={'Nrg1':ids[:2]}
+ assert a['normalization_denominator']=='supplied genes with valid species-correct lengths before ortholog restriction'
+ assert np.isclose(np.expm1(x[0,vocabulary().index('GNAI3')]),1e6/3)
+ with pytest.raises(ValueError,match='same gene symbol'):
+  prepare_expression(f,species='mouse',input_type='tpm',gene_id_type='ensembl')
+
 def test_packaged_gene_order():
  t=pd.read_csv(resource('canonical_genes.csv'));assert len(t)==15165;assert t.token_id.tolist()==list(range(1,15166))
