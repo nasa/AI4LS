@@ -12,5 +12,5 @@ epoch count and output directory explicitly. Mixed precision and a learning-rate
 scheduler are not enabled.
 
 For downstream prediction with a frozen backbone, use
-`examples/train_prediction_head.py`. It demonstrates one head-training step on
-synthetic inputs. Replace these with your labelled data and study-disjoint splits.
+`bridgerna.model.downstream.FrozenBackbonePredictor` with labelled data and
+study-disjoint training and evaluation splits.

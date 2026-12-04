@@ -23,7 +23,8 @@
 
 `checkpoint_parity.json` records numerical results and checkpoint identity.
 `source_manifest.csv` records original source hashes and adapted/copied destinations.
-`release_inventory.csv` records the final selected files and sizes.
+`release_inventory.csv` records the files and sizes at the time of this
+validation; the standalone example scripts were subsequently removed.
 
 ## Environment and scope
 

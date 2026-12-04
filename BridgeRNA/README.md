@@ -5,6 +5,9 @@ sample embeddings and downstream prediction. It was developed at NASA Ames
 Research Center with funding from NASA's Biological and Physical Sciences
 Division (BPS).
 
+To start exploring the model, visit the
+[BridgeRNA web application](https://visualization.osdr.nasa.gov/bridgerna/).
+
 ## Model
 
 BridgeRNA uses a 45.6-million-parameter Transformer with 12 layers, eight attention
@@ -76,8 +79,11 @@ print(audit["matched_canonical_genes"])
 - Raw counts require species-correct exon lengths. Bundled human and mouse length
   tables are used by default. TPM normalization includes supplied genes with valid
   lengths before ortholog restriction.
-- Missing canonical genes are zero-filled and reported in `audit`; duplicate or
-  ambiguous mappings are rejected. Inspect mapping losses before analysis.
+- Missing canonical genes are zero-filled and reported in `audit`. For raw
+  counts, IDs mapping to the same gene symbol are summed before TPM; the
+  `aggregated_duplicate_genes` audit field lists each affected symbol and its
+  input IDs. Duplicate mappings in TPM or `log1p_tpm` inputs remain rejected.
+  Inspect mapping losses before analysis.
 - For mouse data, set `species="mouse"`. Mouse lengths are applied before mapping
   to human orthologs.
 
@@ -111,17 +117,19 @@ Set `normalize=True` for L2-normalized sample embeddings.
 
 ## Examples and downstream prediction
 
-The scripts in `examples/` demonstrate the API with synthetic inputs. Run them
-with `--bundle /path/to/model_bundle --device cuda`.
+The notebooks in `examples/` demonstrate the API and explore real datasets.
 
 | File                         | Purpose                                                        |
 | ---------------------------- | -------------------------------------------------------------- |
-| `load_model.py`            | Load weights and inspect model dimensions.                     |
-| `gene_imputation.py`       | Reconstruct explicitly masked genes.                           |
-| `extract_embeddings.py`    | Extract sample embeddings.                                     |
-| `train_prediction_head.py` | Train a linear prediction head with the backbone frozen.       |
-| `preprocess.py`            | Prepare a samples-by-genes CSV and save gene/sample manifests. |
 | `quickstart.ipynb`         | Walk through loading, embeddings and imputation.               |
+| `osd47_bridge_workflow.ipynb` | Apply the same workflow to OSD-47 flight, ground and basal-control liver samples. |
+
+The OSD-47 tutorial downloads its own NASA counts and sample metadata, includes
+all nine RNA-seq samples in imputation and sample plots, and compares three
+flight with three ground samples for gene and Hallmark differences. It requires
+the `benchmarks` and `dev` extras and network access, and verifies the count
+matrix, Ensembl annotation and frozen GTEx Hallmark head against pinned SHA-256
+checksums.
 
 For real prediction tasks, use study-disjoint training and evaluation sets.
 `training/masked_reconstruction.py --help` provides a continued-training recipe.
