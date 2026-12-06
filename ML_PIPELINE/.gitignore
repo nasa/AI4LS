@@ -58,3 +58,6 @@ orchestration_service/src/clients/__pycache__/data_client.cpython-310.pyc
 orchestration_service/src/clients/__pycache__/ml_client.cpython-310.pyc
 utils/__pycache__/multi_dataset_combiner.cpython-310.pyc
 ../CVAE/src/check-osdr.py
+
+
+tabpfn_service/tabpfn_models

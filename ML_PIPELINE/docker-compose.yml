@@ -3,6 +3,20 @@
 
 services:
 
+  tabpfn_service:
+    build: ./tabpfn_service
+    container_name: ml-pipeline-tabpfn
+    networks:
+      - ml-pipeline-network
+    environment:
+      - TABPFN_TOKEN=${TABPFN_TOKEN}
+      - HF_TOKEN=${HF_TOKEN}
+      - TABPFN_MAX_CONCURRENT=1
+    volumes:
+      - ./tabpfn_service/tabpfn_models:/models  # weights are downloaded once and kept here
+
+
+
   causal_service:
     build: ./causal_service
     container_name: causal_service

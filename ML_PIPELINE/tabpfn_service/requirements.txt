@@ -1,0 +1,11 @@
+tabpfn>=10.3,<11
+grpcio>=1.60
+grpcio-tools>=1.60
+protobuf>=4.25
+pandas>=2.0
+pyarrow>=14
+numpy
+scikit-learn
+scipy
+joblib
+cloudpickle
