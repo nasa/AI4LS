@@ -1,0 +1,75 @@
+1. get on NASA VPN
+
+2. go to https://kion.nasa.gov
+
+3. click "AZ Launchpad" and login as az-jcasalet.ndc.nasa.gov
+
+4. click "Web access" under "MSFC-NAW-ARC-HYBRID-TERRESTRIAL"
+
+5. pop-up window gets blocked, so go to URL window and click the box on RHS
+
+6. under "Console Home", click "EC2"
+
+7. click "Instances (running)"
+
+8. click "X" next to "Instance state = running" or "clear filters"
+
+9. click checkbox next to "bridge", "agg-earth", "colab-earth", colab-shim-moon", (or just "moon-test" if you're running all terrestrial services on 1 node)
+note "moon-test" needs to be of type t4g.large to support all the containers
+
+10. in "Instance state" drop-down, select "Start instance" and note the IP addresses assigned to the nodes
+
+11. ssh -i JupyterLab.pem ec2-user@52.5.52.204
+
+12. su - fluid (password = fluid)
+
+13. in another terminal window, ssh into bridge (52.5.52.204) as ec2-user
+
+14. sudo -s
+
+15. vi /etc/hosts (add hostnames and IP addrs for agg-earth, colab-earth, colab-shim-moon. if using "moon-test", then use same IP for all 3) 
+
+16. ping agg-earth; ping colab-earth; colab-shim-moon 
+
+17. from bridge: ssh colab-shim-moon and from colab-shim-moon: ssh bridge (this sets up that first passwordless dialog in ssh) 
+
+18. from bridge: ssh 192.48.188.136 (tds) and from tds: ssh bridge (same as previous step) 
+
+19. clean out any old runs on bridge:
+rm /home/fluid/work/SBC4/TO_TDS_FROM_BRIDGE/*
+rm /home/fluid/work/SBC4/TO_BRIDGE_FROM_TDS/* 
+
+
+20. clean out any old runs on TDS:
+rm /data/work/fluid/SBC4/TO_BRIDGE_FROM_TDS/*
+rm /data/work/fluid/SBC4/TO_TDS_FROM_BRIDGE/*
+
+21. clean out any old runs on moon-test:
+./stop_all_containers.sh
+docker container list
+
+21. on bridge cd ~/PUSH_BUTTON/scripts/; vi oursync_v2.sh -> change only IP addr of COLAB_SHIM
+
+22. ask mark to clean up any old runs on his side too
+
+
+23. start experiment
+
+on moon-test window 1
+./runDocker-notls-shim.sh -r agg-earth
+docker logs -f agg-earth
+
+on moon-test window 2
+./runDocker-notls-shim.sh -r colab-earth
+docker logs -f colab-earth
+
+on moon-test window 3
+./runDocker-notls-shim.sh -r colab-shim-moon
+docker logs -f colab-shim-moon
+
+on tds
+watch ls -l /data/work/fluid/SBC4/TO_BRIDGE_FROM_TDS /data/work/fluid/SBC4/TO_TDS_FROM_BRIDGE  
+
+on bridge
+./oursync_v2.sh bridge start
+
