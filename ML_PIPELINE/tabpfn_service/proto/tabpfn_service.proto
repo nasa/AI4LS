@@ -1,0 +1,64 @@
+// proto/tabpfn_service.proto
+// TabPFN (Prior Labs' tabular foundation model) as a pipeline service: one classifier per run, scored
+// on the same held-out samples as the ML ensemble, genes ranked by permutation importance.
+syntax = "proto3";
+
+package tabpfn;
+
+service TabPFNService {
+  rpc RunTabPFN(TabPFNRequest) returns (TabPFNResponse);
+}
+
+message TabPFNRequest {
+  string analysis_id = 1;
+  bytes dataset_parquet = 2;           // samples x (genes + target column); index = sample ids
+  string target_column = 3;
+  double test_size = 4;                // stratified split, same call and settings as the ML ensemble
+  int32 random_state = 5;
+  bool log_transform = 6;              // log1p the values first (raw counts); false when already log scale
+  string model_version = 7;            // "v3.5" (default), "v3.5-fast", "v3", "v2.6", "v2.5", "v2"
+  int32 n_estimators = 8;              // TabPFN's internal ensemble size; 0 -> TabPFN's default
+  int32 importance_repeats = 9;        // shuffles of each gene per importance estimate; 0 -> 5
+  int32 n_permutations = 10;           // label-permutation significance test; 0 -> no test
+  double alpha = 11;                   // BH-adjusted cutoff for the test; 0 -> 0.05
+  string scoring = 12;                 // "brier" (default) or "accuracy"
+  string sample_groups_json = 13;      // {sample id: study}; with loso, leave-one-study-out evaluation
+  bool loso = 14;
+  int32 timeout_seconds = 15;          // 0 -> TABPFN_TIMEOUT_SECONDS env (default 4 h)
+}
+
+message GeneImportance {
+  string gene = 1;
+  double importance = 2;               // mean drop in score on the test samples when the gene is shuffled
+  double pvalue = 3;                   // NaN when no significance test ran
+  double padj = 4;
+  bool significant = 5;
+  int32 rank = 6;
+}
+
+message StudyResult {
+  string study = 1;
+  int32 n = 2;
+  double accuracy = 3;                 // NaN if skipped
+  double balanced_accuracy = 4;        // NaN if the study has one class
+  string skipped = 5;
+}
+
+message TabPFNResponse {
+  bool success = 1;
+  string error_message = 2;
+  string model_version = 3;
+  map<string, double> test_metrics = 4;   // accuracy, balanced_accuracy, f1_weighted, roc_auc, brier
+  repeated GeneImportance importances = 5;
+  double loso_accuracy = 6;            // NaN when not run
+  double loso_balanced_accuracy = 7;
+  repeated StudyResult loso_per_study = 8;
+  int32 n_train = 9;
+  int32 n_test = 10;
+  int32 n_genes = 11;
+  int32 n_significant = 12;
+  string importance_scoring = 13;
+  double runtime_seconds = 14;
+  repeated string notes = 15;
+  repeated string test_samples = 16;
+}

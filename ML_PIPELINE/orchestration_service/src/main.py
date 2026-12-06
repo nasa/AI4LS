@@ -35,6 +35,7 @@ from src.clients.ml_client import MLServiceClient
 from src.clients.feature_importance_client import FeatureImportanceClient
 from src.clients.bioinformatics_client import BioinformaticsClient
 from src.clients.causal_client import CausalServiceClient
+from src.clients.tabpfn_client import TabPFNServiceClient
 from src.enrichment_models import EnrichmentRunRequest, detect_organism
 
 from src.generated import data_service_pb2, data_service_pb2_grpc
@@ -51,12 +52,13 @@ ml_client: MLServiceClient = None
 fi_client: FeatureImportanceClient = None
 bio_client: BioinformaticsClient = None  # ← ADD
 causal_client: Optional[CausalServiceClient] = None
+tabpfn_client: Optional[TabPFNServiceClient] = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Lifecycle management for the application"""
-    global data_client, ml_client, fi_client, bio_client, causal_client
+    global data_client, ml_client, fi_client, bio_client, causal_client, tabpfn_client
     
     settings = get_settings()
     
@@ -92,6 +94,14 @@ async def lifespan(app: FastAPI):
         logger.info(f"✓ Causal Service (CRISP) client initialized ({causal_url})")
     except Exception as e:
         logger.error(f"Failed to initialize Causal Service client: {e}")
+
+    try:
+        tabpfn_url = getattr(settings, "tabpfn_service_url", None) or os.environ.get(
+            "TABPFN_SERVICE_URL", "tabpfn_service:50056")
+        tabpfn_client = TabPFNServiceClient(tabpfn_url)
+        logger.info(f"✓ TabPFN Service client initialized ({tabpfn_url})")
+    except Exception as e:
+        logger.error(f"Failed to initialize TabPFN Service client: {e}")
     
     yield
     
@@ -106,6 +116,8 @@ async def lifespan(app: FastAPI):
         bio_client.close()
     if causal_client:
         causal_client.close()
+    if tabpfn_client:
+        tabpfn_client.close()
 
 app = FastAPI(
     title="ML Pipeline Orchestration Service",
@@ -195,8 +207,9 @@ def health_check():
         "feature_importance_service": fi_client,
         "bioinformatics_service": bio_client,
         "causal_service": causal_client,      # optional: reported, but not counted in "healthy"
+        "tabpfn_service": tabpfn_client,      # optional
     }
-    optional = {"causal_service"}
+    optional = {"causal_service", "tabpfn_service"}
     # Own short-lived pool: _executor runs pipelines and may be busy
     with ThreadPoolExecutor(max_workers=len(clients), thread_name_prefix="health") as pool:
         futures = {name: pool.submit(_channel_ready, name, c) for name, c in clients.items()}
@@ -577,7 +590,7 @@ def _start_job(request: PipelineRequest) -> PipelineJob:
 # Keyed on every setting that determines the counts DESeq2 sees and how it's called. In memory
 # only: cleared when the orchestration container restarts. Bump DESEQ2_CACHE_VERSION after changing
 # the data service's filtering/conversion or the DESeq2 code, so old results aren't reused.
-DESEQ2_CACHE_VERSION = 1
+DESEQ2_CACHE_VERSION = 2   # 2: condition passed as text labels (fixes the log2FC sign)
 DESEQ2_CACHE_MAX = int(os.environ.get("DESEQ2_CACHE_MAX", "20"))
 DESEQ2_PADJ_THRESHOLD = 0.05
 DESEQ2_LOG2FC_THRESHOLD = 0.0
@@ -879,6 +892,48 @@ def _decode_condition(df, column: str, factor_values: List[str], pipeline_id: st
     df[column] = df[column].map({1: factor_values[0], 0: factor_values[1]})
     logger.info(f"Pipeline {pipeline_id}: '{column}' decoded 1 -> {factor_values[0]}, 0 -> {factor_values[1]}")
     return df
+
+
+def _run_tabpfn_step(job: "PipelineJob", request: PipelineRequest, ml_dataset_id: str, trans_list: str,
+                     study_labels: Dict[str, str], dataset_chain: List[str], study_datasets: Dict[str, str],
+                     pipeline_id: str) -> Dict:
+    """TabPFN on the same data and the same train/test split as the ML ensemble."""
+    cfg = request.config.tabpfn
+    if tabpfn_client is None:
+        return {"success": False, "error": "tabpfn_service client not initialised (TABPFN_SERVICE_URL?)"}
+    target = request.config.target_column
+    df = data_client.get_dataset(ml_dataset_id)
+    keep = [c for c in df.select_dtypes(include="number").columns
+            if c == target or (c not in _NON_GENE_COLUMNS and not str(c).startswith(_METADATA_PREFIXES))]
+    if target not in keep:
+        return {"success": False, "error": f"target column {target!r} not numeric/not in the dataset"}
+    groups = study_labels
+    if cfg.loso and not groups and len(study_datasets) >= 2:
+        try:
+            groups = _sample_studies_for(df.index, dataset_chain, study_datasets, pipeline_id)
+        except Exception as e:
+            logger.warning(f"TabPFN: no study labels for leave-one-study-out: {e}")
+    log_transform = "l" in [t.strip() for t in (trans_list or "").split(",")]
+    job.emit({"status": "tabpfn", "progress_percent": 96,
+              "message": f"Running TabPFN {cfg.model_version} ({df.shape[0]} samples, {len(keep) - 1} genes"
+                         + (f", {cfg.n_permutations} label permutations" if cfg.n_permutations else "")
+                         + (", leave-one-study-out" if cfg.loso and groups else "") + "). On CPU this can take a while..."})
+    result = tabpfn_client.run_tabpfn(
+        df[keep], analysis_id=pipeline_id[:12], target_column=target, test_size=request.config.test_size,
+        random_state=request.config.random_state or 0, log_transform=log_transform, cfg=cfg,
+        sample_groups=groups if cfg.loso else None)
+    if result.get("success"):
+        m = result.get("test_metrics") or {}
+        job.emit({"status": "tabpfn", "progress_percent": 98,
+                  "message": f"TabPFN: test accuracy {m.get('accuracy', float('nan')):.2f}"
+                             + (f", leave-one-study-out {result['loso_accuracy']:.2f}"
+                                if result.get("loso_accuracy") is not None else "")
+                             + (f", {result['n_significant']} significant genes" if cfg.n_permutations else "")
+                             + f" ({result.get('runtime_seconds', 0) / 60:.1f} min)"})
+    else:
+        job.emit({"status": "tabpfn", "progress_percent": 98,
+                  "message": f"TabPFN failed: {str(result.get('error'))[:300]}"})
+    return result
 
 
 def _run_crisp_step(job: "PipelineJob", request: PipelineRequest, dataset_id: str,
@@ -1244,8 +1299,17 @@ def _execute_pipeline(job: PipelineJob):
                         logger.info(f"Pipeline {pipeline_id}: Running DESeq2 analysis ({cache_key})...")
                         job.emit({"status": "deseq2", "message": "Running DESeq2 differential expression analysis...",
                                   "progress_percent": 85})
+                        # The data service stores the condition as codes (1 = factor_values[0], 0 = factor_values[1]),
+                        # while DESeq2 is told the groups by name. Give it a copy with the names, so the contrast is
+                        # unambiguously treatment vs control (log2FC > 0 = higher in factor_values[1]).
+                        deseq2_input = transformed_id
+                        counts_df = data_client.get_dataset(transformed_id)
+                        decoded = _decode_condition(counts_df, condition_col, factor_values, pipeline_id)
+                        if decoded is not counts_df:
+                            deseq2_input = data_client.upload_dataframe(decoded, f"deseq2in_{pipeline_id[:8]}")
+                        del counts_df, decoded
                         deseq2_result = bio_client.run_deseq2(
-                            dataset_id=transformed_id,
+                            dataset_id=deseq2_input,
                             condition_column=condition_col,
                             control_group=factor_values[0],
                             treatment_group=factor_values[1],
@@ -1285,6 +1349,17 @@ def _execute_pipeline(job: PipelineJob):
                 logger.error(f"Error running CRISP: {e}", exc_info=True)
                 job.emit({"status": "causal", "message": f"CRISP error: {e}", "progress_percent": 95})
                 causal_result = {"success": False, "error": str(e)}
+
+        # ── TabPFN (optional): the tabular foundation model, same data and split as the ensemble ──
+        tabpfn_result = None
+        if request.config.tabpfn.enabled:
+            try:
+                tabpfn_result = _run_tabpfn_step(job, request, ml_dataset_id, trans_list, study_labels,
+                                                 dataset_chain, study_datasets, pipeline_id)
+            except Exception as e:
+                logger.error(f"Error running TabPFN: {e}", exc_info=True)
+                job.emit({"status": "tabpfn", "message": f"TabPFN error: {e}", "progress_percent": 98})
+                tabpfn_result = {"success": False, "error": str(e)}
 
         # Each sample's OSD study, for the notebook's per-study diagnostics (box plots, variance sources)
         sample_studies = getattr(job, "sample_studies", None)
@@ -1330,6 +1405,7 @@ def _execute_pipeline(job: PipelineJob):
             "causal_results": causal_result or {},
             "sample_studies": sample_studies or {},
             "loso_results": loso_results,
+            "tabpfn_results": tabpfn_result or {},
             "ml_dataset_id": ml_dataset_id,
             "transformed_dataset_id": transformed_id
         })

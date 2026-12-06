@@ -4,6 +4,7 @@ from typing import List, Optional, Dict, Any, Literal
 from enum import Enum
 from src.enrichment_models import EnrichmentConfig
 from src.causal_models import CausalConfig
+from src.tabpfn_models import TabPFNConfig
 
 
 # If you don't have an UploadRequest model, add it:
@@ -129,6 +130,7 @@ class PipelineConfig(BaseModel):
     keep_biotypes: List[str] = ["protein_coding", "lncRNA"]
     enrichment: EnrichmentConfig = EnrichmentConfig()
     causal: CausalConfig = CausalConfig()   # CRISP causal ensemble (needs causal_service)
+    tabpfn: TabPFNConfig = TabPFNConfig()   # TabPFN tabular foundation model (needs tabpfn_service)
 
 class PipelineRequest(BaseModel):
     """Request to run full ML pipeline"""
