@@ -52,6 +52,13 @@ COPY proto/ ./proto/
 #        ./proto/bioinformatics_service.proto && \
 #    sed -i 's/^import bioinformatics_service_pb2/from . import bioinformatics_service_pb2/' generated/bioinformatics_service_pb2_grpc.py
 
+#RUN pip3 install --no-cache-dir grpcio-tools && \
+    #python3 -m grpc_tools.protoc -I./proto \
+        #--python_out=./src --grpc_python_out=./src \
+        #./proto/bioinformatics_service.proto && \
+    #sed -i 's/^import bioinformatics_service_pb2 as/from . import bioinformatics_service_pb2 as/' \
+        #./src/bioinformatics_service_pb2_grpc.py
+
 # Set PYTHONPATH
 ENV PYTHONPATH=/app
 

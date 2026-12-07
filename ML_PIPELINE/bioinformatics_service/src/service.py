@@ -48,7 +48,8 @@ class BioinformaticsServiceImpl(bioinformatics_service_pb2_grpc.BioinformaticsSe
                     control_group=request.control_group,
                     treatment_group=request.treatment_group,
                     padj_threshold=request.padj_threshold or 0.05,
-                    log2fc_threshold=request.log2fc_threshold or 2.0
+                    log2fc_threshold=request.log2fc_threshold or 2.0,
+                    covariate_columns=list(request.covariate_columns),
                 )
             
                 # Build response
@@ -72,7 +73,10 @@ class BioinformaticsServiceImpl(bioinformatics_service_pb2_grpc.BioinformaticsSe
                     num_downregulated=results["num_downregulated"],
                     differential_genes=differential_genes,
                     volcano_plot_path=results["volcano_plot_path"],
-                    ma_plot_path=results["ma_plot_path"]
+                    ma_plot_path=results["ma_plot_path"],
+                    design=results.get("design", ""),
+                    design_note=results.get("design_note", ""),
+                    num_samples=results.get("num_samples", 0),
                 )
                 
                 return bioinformatics_service_pb2.DESeq2Response(
