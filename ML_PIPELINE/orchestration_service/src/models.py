@@ -126,6 +126,14 @@ class PipelineConfig(BaseModel):
     # Leave-one-study-out evaluation of every model: train on all studies but one, test on that one
     loso_evaluation: bool = True
     reuse_deseq2: bool = True   # reuse DESeq2 from an earlier run with the same data settings (same counts in, same result out)
+    # DESeq2's genes and design. "transcriptome": every expressed gene (after the biotype filter, before the
+    # gene filter), so DESeq2's statistics and the GO background aren't limited to the models' gene panel;
+    # "panel": the same genes as the models (the old behaviour).
+    deseq2_scope: Literal["transcriptome", "panel"] = "transcriptome"
+    deseq2_block_study: bool = True      # design ~ study + condition (flight effect within studies), when there
+                                         # are >= 2 studies and at least one has both groups
+    deseq2_min_count: int = Field(default=10, ge=0)   # transcriptome: keep genes with >= this many reads in at
+                                                      # least as many samples as the smaller group has
     coding_only: bool = True
     keep_biotypes: List[str] = ["protein_coding", "lncRNA"]
     enrichment: EnrichmentConfig = EnrichmentConfig()

@@ -13,7 +13,7 @@ import json
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 import grpc
 import pandas as pd
 
@@ -590,7 +590,7 @@ def _start_job(request: PipelineRequest) -> PipelineJob:
 # Keyed on every setting that determines the counts DESeq2 sees and how it's called. In memory
 # only: cleared when the orchestration container restarts. Bump DESEQ2_CACHE_VERSION after changing
 # the data service's filtering/conversion or the DESeq2 code, so old results aren't reused.
-DESEQ2_CACHE_VERSION = 2   # 2: condition passed as text labels (fixes the log2FC sign)
+DESEQ2_CACHE_VERSION = 3   # 2: condition passed as text labels (fixes the log2FC sign); 3: scope and study blocking
 DESEQ2_CACHE_MAX = int(os.environ.get("DESEQ2_CACHE_MAX", "20"))
 DESEQ2_PADJ_THRESHOLD = 0.05
 DESEQ2_LOG2FC_THRESHOLD = 0.0
@@ -633,9 +633,97 @@ def _deseq2_cache_key(request: PipelineRequest, condition_col: str, factor_value
         "treatment": factor_values[1],
         "padj": DESEQ2_PADJ_THRESHOLD,
         "log2fc": DESEQ2_LOG2FC_THRESHOLD,
+        **_deseq2_options(request),
     }
     digest = hashlib.sha1(json.dumps(key, sort_keys=True).encode()).hexdigest()[:12]
     return f"deseq2_{digest}"
+
+
+def _deseq2_options(request: PipelineRequest) -> dict:
+    cfg = request.config
+    scope = getattr(cfg, "deseq2_scope", "transcriptome")
+    return {"scope": scope, "block_study": bool(getattr(cfg, "deseq2_block_study", True)),
+            **({"min_count": int(getattr(cfg, "deseq2_min_count", 10))} if scope == "transcriptome" else {})}
+
+
+def _dedupe_gene_columns(df, genes: List[str]):
+    """Ensembl -> symbol conversion can give two columns one name; keep the one with the most reads."""
+    dup = pd.Index(genes)[pd.Index(genes).duplicated(keep=False)]
+    if not len(dup):
+        return df, 0
+    totals = [(i, float(df.iloc[:, i].sum())) for i, c in enumerate(df.columns) if c in set(dup)]
+    best = {}
+    for i, t in totals:
+        c = df.columns[i]
+        if c not in best or t > best[c][1]:
+            best[c] = (i, t)
+    drop = {i for i, _ in totals} - {i for i, _ in best.values()}
+    keep = [i for i in range(df.shape[1]) if i not in drop]
+    return df.iloc[:, keep], len(drop)
+
+
+def _deseq2_input(request: PipelineRequest, pipeline_id: str, panel_id: str, transcriptome_id: Optional[str],
+                  condition_col: str, factor_values: List[str], studies: Dict[str, str], protected) -> Tuple[str, dict]:
+    """The dataset DESeq2 gets: raw counts of the panel or of every expressed gene (same samples as the
+    models), the condition as text labels (factor_values), and the OSD study in 'source_dataset' when the
+    design blocks on it. Returns (dataset id, info)."""
+    import numpy as np
+    opts = _deseq2_options(request)
+    panel = data_client.get_dataset(panel_id)
+    info = {"scope": opts["scope"], "covariates": [], "notes": []}
+    if opts["scope"] == "transcriptome" and transcriptome_id and transcriptome_id != panel_id:
+        full = data_client.get_dataset(transcriptome_id)
+        full = full[full.index.isin(panel.index)]                   # the models' samples
+        genes = _gene_columns(full, protected)
+        X = full[genes]
+        n_min = int(full[condition_col].value_counts().min()) if condition_col in full else 1
+        keep = (X >= opts["min_count"]).sum(axis=0) >= max(1, n_min)
+        genes = [g for g, k in zip(genes, keep) if k]
+        info.update({"genes_before": len(keep), "genes_expressed": len(genes), "min_count": opts["min_count"],
+                     "min_samples": n_min})
+        df = full[genes + [condition_col]]
+        del full, X
+        # same gene names as the panel (symbols); conversion keeps the coded condition column
+        try:
+            tmp = data_client.upload_dataframe(df, f"deseq2tx_{pipeline_id[:8]}")
+            conv = data_client.convert_feature_names(tmp)
+            if conv["success"]:
+                df = data_client.get_dataset(conv["converted_dataset_id"])
+            else:
+                info["notes"].append(f"gene names not converted: {conv['error_message']}")
+        except Exception as e:
+            info["notes"].append(f"gene names not converted: {e}")
+        df, n_dup = _dedupe_gene_columns(df, _gene_columns(df, protected))
+        if n_dup:
+            info["notes"].append(f"{n_dup} duplicate gene names after conversion (kept the one with most reads)")
+        info["genes"] = len(_gene_columns(df, protected))
+    else:
+        df = panel[_gene_columns(panel, protected) + [condition_col]]
+        info["genes"] = df.shape[1] - 1
+    df = _decode_condition(df, condition_col, factor_values, pipeline_id)
+    df = df[df[condition_col].isin(factor_values[:2])]
+    info["samples"] = int(len(df))
+
+    if opts["block_study"] and studies:
+        labels = _study_labels(df.index, studies)
+        both = pd.crosstab(labels, df[condition_col]).gt(0).sum(axis=1)
+        if labels.isna().any():
+            info["notes"].append(f"study blocking off: {int(labels.isna().sum())} samples without a study")
+        elif labels.nunique() < 2:
+            info["notes"].append("study blocking off: one study")
+        elif not (both >= 2).any():
+            info["notes"].append("study blocking off: no study has both groups (study and condition confounded)")
+        else:
+            df = df.assign(source_dataset=labels.astype(str).to_numpy())
+            info["covariates"] = ["source_dataset"]
+            info["studies"] = int(labels.nunique())
+            one_group = sorted(both[both < 2].index.astype(str))
+            if one_group:
+                info["notes"].append(f"studies with one group only (their samples inform only the study term): "
+                                     f"{', '.join(one_group)}")
+    elif opts["block_study"]:
+        info["notes"].append("study blocking off: no sample -> study labels (single study?)")
+    return data_client.upload_dataframe(df, f"deseq2in_{pipeline_id[:8]}"), info
 
 
 def _deseq2_key_lock(key: str) -> threading.Lock:
@@ -1101,6 +1189,7 @@ def _execute_pipeline(job: PipelineJob):
                                     if removed else ""),
                       "progress_percent": 24})
 
+        transcriptome_id = transformed_id      # every gene that passed the biotype filter: DESeq2's input
         # ── Gene filter: within-study variability (center_by_study) or CV on the pooled data ──
         if getattr(request.config, "center_by_study", False):
             n_genes = request.config.min_features or 1000
@@ -1299,23 +1388,35 @@ def _execute_pipeline(job: PipelineJob):
                         logger.info(f"Pipeline {pipeline_id}: Running DESeq2 analysis ({cache_key})...")
                         job.emit({"status": "deseq2", "message": "Running DESeq2 differential expression analysis...",
                                   "progress_percent": 85})
-                        # The data service stores the condition as codes (1 = factor_values[0], 0 = factor_values[1]),
-                        # while DESeq2 is told the groups by name. Give it a copy with the names, so the contrast is
-                        # unambiguously treatment vs control (log2FC > 0 = higher in factor_values[1]).
-                        deseq2_input = transformed_id
-                        counts_df = data_client.get_dataset(transformed_id)
-                        decoded = _decode_condition(counts_df, condition_col, factor_values, pipeline_id)
-                        if decoded is not counts_df:
-                            deseq2_input = data_client.upload_dataframe(decoded, f"deseq2in_{pipeline_id[:8]}")
-                        del counts_df, decoded
+                        # Raw counts (panel or whole expressed transcriptome), the condition as its names (so
+                        # log2FC > 0 = higher in factor_values[1]) and, for study blocking, each sample's study
+                        studies = study_labels
+                        if not studies and len(study_datasets) >= 2:
+                            studies = _sample_studies_for(data_client.get_dataset(transformed_id).index,
+                                                          dataset_chain, study_datasets, pipeline_id)
+                        deseq2_input, din = _deseq2_input(request, pipeline_id, transformed_id, transcriptome_id,
+                                                          condition_col, factor_values, studies, protected)
+                        job.emit({"status": "deseq2", "progress_percent": 86,
+                                  "message": f"DESeq2 input: {din['genes']:,} genes "
+                                             + (f"(expressed: >= {din['min_count']} reads in >= {din['min_samples']} "
+                                                f"samples, of {din['genes_before']:,}) "
+                                                if din["scope"] == "transcriptome" and "genes_before" in din else
+                                                "(the models' panel) ")
+                                             + f"x {din['samples']} samples; design "
+                                             + ("~ study + condition" if din["covariates"] else "~ condition")
+                                             + (f" ({'; '.join(din['notes'])})" if din["notes"] else "")})
                         deseq2_result = bio_client.run_deseq2(
                             dataset_id=deseq2_input,
                             condition_column=condition_col,
                             control_group=factor_values[0],
                             treatment_group=factor_values[1],
                             padj_threshold=DESEQ2_PADJ_THRESHOLD,
-                            log2fc_threshold=DESEQ2_LOG2FC_THRESHOLD
+                            log2fc_threshold=DESEQ2_LOG2FC_THRESHOLD,
+                            covariate_columns=din["covariates"],
                         )
+                        if deseq2_result.get("success"):
+                            deseq2_result = {**deseq2_result, "scope": din["scope"], "input": din,
+                                             "dataset_id": deseq2_input}
                         if deseq2_result.get("success"):
                             deseq2_result = {**deseq2_result, "cache_key": cache_key,
                                              "source_pipeline_id": pipeline_id, "reused": False}
@@ -1326,9 +1427,14 @@ def _execute_pipeline(job: PipelineJob):
                     down = deseq2_result.get("num_downregulated", 0)
                     how = (f" (reused from run {deseq2_result['source_pipeline_id'][:8]}: same data settings)"
                            if deseq2_result.get("reused") else "")
+                    tested = deseq2_result.get("num_genes")
+                    design = deseq2_result.get("design", "~ condition")
                     logger.info(f"✓ DESeq2 complete: {sig} significant genes ({up} up, {down} down){how}")
                     job.emit({"status": "deseq2",
-                              "message": f"DESeq2: {sig} significant genes ({up} up, {down} down){how}",
+                              "message": f"DESeq2 ({design}, {tested:,} genes tested): {sig} significant genes "
+                                         f"({up} up, {down} down){how}"
+                                         + (f"; {deseq2_result['design_note']}" if deseq2_result.get("design_note")
+                                            else ""),
                               "progress_percent": 90})
                 else:
                     logger.warning(f"DESeq2 failed: {deseq2_result.get('error')}")
@@ -1371,6 +1477,13 @@ def _execute_pipeline(job: PipelineJob):
                 logger.warning(f"Pipeline {pipeline_id}: no sample -> study labels for the result: {e}")
                 sample_studies = None
 
+        # The models' genes (the panel): the background for comparing approaches, and for GO on their lists
+        panel_genes = None
+        try:
+            panel_genes = [str(g) for g in _gene_columns(data_client.get_dataset(transformed_id), protected)]
+        except Exception as e:
+            logger.warning(f"Pipeline {pipeline_id}: panel gene list unavailable: {e}")
+
         # ── Final result (same shape as before, so the notebook's result cells are unchanged) ──
         job.emit({
             "status": "completed",
@@ -1395,6 +1508,7 @@ def _execute_pipeline(job: PipelineJob):
                 "center_by_study": getattr(request.config, "center_by_study", False),
                 "center_min_cpm": getattr(request.config, "center_min_cpm", None),
                 "loso_evaluation": getattr(request.config, "loso_evaluation", False),
+                **{f"deseq2_{k}": v for k, v in _deseq2_options(request).items()},
                 "ml_trans_list": trans_list,
                 "causal": (request.config.causal.model_dump() if hasattr(request.config.causal, "model_dump")
                            else request.config.causal.dict()),
@@ -1406,6 +1520,8 @@ def _execute_pipeline(job: PipelineJob):
             "sample_studies": sample_studies or {},
             "loso_results": loso_results,
             "tabpfn_results": tabpfn_result or {},
+            "panel_genes": panel_genes or [],
+            "deseq2_dataset_id": (deseq2_result or {}).get("dataset_id"),
             "ml_dataset_id": ml_dataset_id,
             "transformed_dataset_id": transformed_id
         })

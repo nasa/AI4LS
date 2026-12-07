@@ -26,6 +26,9 @@ class DESeq2Analysis:
         
         ro.r(f'source("{r_script_path}")')
         logger.info(f"Sourced R script: {r_script_path}")
+        # DESeq2 with covariates in the design (~ study + condition); used when covariate_columns are given
+        from src.deseq2_design import DESIGN_R
+        ro.r(DESIGN_R)
     
     def run_analysis(
         self,
@@ -34,7 +37,8 @@ class DESeq2Analysis:
         control_group: str,
         treatment_group: str,
         padj_threshold: float = 0.05,
-        log2fc_threshold: float = 1.0
+        log2fc_threshold: float = 1.0,
+        covariate_columns=None,
     ) -> Dict:
         """Run DESeq2 differential expression analysis"""
         try:
@@ -62,13 +66,26 @@ class DESeq2Analysis:
             logger.info(f"Loaded dataset: {df.shape}")
 
             
-            # Step 1: Extract condition column
+            # Step 1: Extract condition column (the one the request names, if it's there)
             condition_cols = [col for col in df.columns if 'Factor' in col or 'Condition' in col]
+            if condition_column and condition_column in df.columns and condition_column not in condition_cols:
+                condition_cols.append(condition_column)
             if not condition_cols:
                 raise ValueError("No condition column found in dataset")
             
-            condition_col_name = condition_cols[0]
+            condition_col_name = (condition_column if condition_column in condition_cols else condition_cols[0])
             conditions = df[condition_col_name].copy()
+
+            # Covariates for the design (e.g. the OSD study): taken out of the count matrix
+            covariates = [c for c in (covariate_columns or []) if c]
+            missing = [c for c in covariates if c not in df.columns]
+            if missing:
+                raise ValueError(f"Covariate column(s) {missing} not in dataset {dataset_id}")
+            covariate_values = df[covariates].astype(str).copy() if covariates else None
+            if covariates:
+                df = df.drop(columns=covariates)
+                logger.info(f"Design covariates: {covariates} "
+                            f"({', '.join(f'{c}: {covariate_values[c].nunique()} levels' for c in covariates)})")
             logger.info(f"Found condition column: {condition_col_name}")
             logger.info(f"Condition values: {conditions.value_counts().to_dict()}")
             
@@ -88,16 +105,34 @@ class DESeq2Analysis:
             # Step 5: Save condition metadata with sample names
             condition_df = pd.DataFrame({
                 'sample': conditions.index,
-                'condition': conditions.values
+                'condition': conditions.astype(str).values if covariates else conditions.values
             })
+            if covariates:
+                for c in covariates:
+                    condition_df[c] = covariate_values[c].values
             condition_path = output_dir / "condition_metadata.csv"
             condition_df.to_csv(condition_path, index=False)
             logger.info(f"Saved condition metadata to {condition_path}")
             logger.info(f"  Samples: {list(condition_df['sample'])}")
             logger.info(f"  Conditions: {list(condition_df['condition'])}")
             
-            # Step 6: Call R function with condition file path
-            r_code = f'''
+            design, design_note, num_samples = "~ condition", "", len(condition_df)
+            if covariates:
+                # Step 6: DESeq2 with the covariates in the design (deseq2_design.py)
+                res = ro.globalenv["run_deseq2_design"](
+                    str(count_matrix_path), str(condition_path), str(control_group), str(treatment_group),
+                    str(output_dir), float(padj_threshold), float(log2fc_threshold), ro.StrVector(covariates))
+                num_genes = int(res.rx2("num_genes")[0])
+                num_significant = int(res.rx2("num_significant")[0])
+                num_upregulated = int(res.rx2("num_upregulated")[0])
+                num_downregulated = int(res.rx2("num_downregulated")[0])
+                num_samples = int(res.rx2("num_samples")[0])
+                design = str(res.rx2("design")[0])
+                design_note = str(res.rx2("note")[0])
+                logger.info(f"Design: {design}" + (f" ({design_note})" if design_note else ""))
+            else:
+                # Step 6: Call R function with condition file path
+                r_code = f'''
 result <- run_deseq2(
     "{str(count_matrix_path)}",
     "{str(condition_path)}",
@@ -109,16 +144,16 @@ result <- run_deseq2(
 )
 # Return just numeric values as a vector
 c(result$num_genes, result$num_significant, result$num_upregulated, result$num_downregulated)
-            '''
-            
-            # Execute R code and get numeric vector
-            result_vec = ro.r(r_code)
-            
-            # Extract values from the vector
-            num_genes = int(result_vec[0])
-            num_significant = int(result_vec[1])
-            num_upregulated = int(result_vec[2])
-            num_downregulated = int(result_vec[3])
+                '''
+
+                # Execute R code and get numeric vector
+                result_vec = ro.r(r_code)
+
+                # Extract values from the vector
+                num_genes = int(result_vec[0])
+                num_significant = int(result_vec[1])
+                num_upregulated = int(result_vec[2])
+                num_downregulated = int(result_vec[3])
             
             logger.info(f"DESeq2 results: {num_genes} genes, {num_significant} significant")
             
@@ -143,8 +178,8 @@ c(result$num_genes, result$num_significant, result$num_upregulated, result$num_d
                 differential_genes = []
                 for idx, (gene_id, row) in enumerate(sig_genes.iterrows(), 1):
                     differential_genes.append({
-                        "gene_id": gene_id,
-                        "log2_fold_change": float(row['log2FoldChange']),
+                        "gene_id": str(gene_id),
+                        "log2_fold_change": float(row['log2FoldChange']) if not pd.isna(row['log2FoldChange']) else 0.0,
                         "pvalue": float(row['pvalue']) if not pd.isna(row['pvalue']) else 1.0,
                         "padj": float(row['padj']) if not pd.isna(row['padj']) else 1.0,
                         "base_mean": float(row['baseMean']),
@@ -159,7 +194,10 @@ c(result$num_genes, result$num_significant, result$num_upregulated, result$num_d
                 "num_downregulated": num_downregulated,
                 "differential_genes": differential_genes,  
                 "volcano_plot_path": str(output_dir / "volcano_plot.png"),
-                "ma_plot_path": str(output_dir / "ma_plot.png")
+                "ma_plot_path": str(output_dir / "ma_plot.png"),
+                "design": design,
+                "design_note": design_note,
+                "num_samples": num_samples,
             }
             
             logger.info(f"✓ DESeq2 complete: {num_significant} significant genes")

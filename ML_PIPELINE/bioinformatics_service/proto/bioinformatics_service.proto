@@ -10,6 +10,7 @@ message DESeq2Request {
     string treatment_group = 4;
     double padj_threshold = 5;
     double log2fc_threshold = 6;
+    repeated string covariate_columns = 7;   // e.g. ["source_dataset"]: design ~ covariates + condition
 }
 
 // Differential Gene
@@ -31,6 +32,9 @@ message DESeq2Results {
     repeated DifferentialGene differential_genes = 5;
     string volcano_plot_path = 6;
     string ma_plot_path = 7;
+    string design = 8;               // the design DESeq2 used, e.g. "~ source_dataset + condition"
+    string design_note = 9;          // covariates left out, and why
+    int32 num_samples = 10;
 }
 
 // DESeq2 Response

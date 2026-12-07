@@ -20,6 +20,15 @@ COPY src/generated/ ./src/generated/
 # Copy source code
 COPY src/ ./src/
 
+# Generate the bioinformatics gRPC code from the proto at build time
+RUN pip3 install --no-cache-dir grpcio-tools
+COPY proto/ ./proto/
+RUN python3 -m grpc_tools.protoc -I./proto \
+        --python_out=./src/generated --grpc_python_out=./src/generated \
+        ./proto/bioinformatics_service.proto && \
+    sed -i 's/^import bioinformatics_service_pb2 as/from . import bioinformatics_service_pb2 as/' \
+        ./src/generated/bioinformatics_service_pb2_grpc.py
+
 # Set PYTHONPATH
 ENV PYTHONPATH=/app
 

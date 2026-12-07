@@ -28,9 +28,12 @@ class BioinformaticsClient:
         control_group: str,
         treatment_group: str,
         padj_threshold: float = 0.05,
-        log2fc_threshold: float = 0.0
+        log2fc_threshold: float = 0.0,
+        covariate_columns: List[str] = None,
+        timeout: float = 7200,
     ) -> Dict:
-        """Run DESeq2 differential expression analysis"""
+        """Run DESeq2 differential expression analysis. covariate_columns (e.g. ["source_dataset"]) go into
+        the design before the condition: ~ covariates + condition."""
         try:
             request = bioinformatics_service_pb2.DESeq2Request(
                 dataset_id=dataset_id,
@@ -38,10 +41,11 @@ class BioinformaticsClient:
                 control_group=control_group,
                 treatment_group=treatment_group,
                 padj_threshold=padj_threshold,
-                log2fc_threshold=log2fc_threshold
+                log2fc_threshold=log2fc_threshold,
+                covariate_columns=list(covariate_columns or []),
             )
-            
-            response = self.stub.RunDESeq2(request)
+            # the larger-message channel: whole-transcriptome results are thousands of genes
+            response = self.enrich_stub.RunDESeq2(request, timeout=timeout)
             
             if response.success and response.results:
                 results = response.results
@@ -67,7 +71,10 @@ class BioinformaticsClient:
                     "num_downregulated": results.num_downregulated,
                     "differential_genes": differential_genes,
                     "volcano_plot_path": results.volcano_plot_path,
-                    "ma_plot_path": results.ma_plot_path
+                    "ma_plot_path": results.ma_plot_path,
+                    "design": results.design or "~ condition",
+                    "design_note": results.design_note,
+                    "num_samples": results.num_samples,
                 }
             else:
                 return {
