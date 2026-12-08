@@ -47,7 +47,10 @@ class DataServiceClient:
             logger.error("  python regenerate_data_service_proto.py")
             raise
         
-        self.channel = grpc.insecure_channel(self.service_url)
+        #self.channel = grpc.insecure_channel(self.service_url)
+        self.channel = grpc.insecure_channel(service_url, options=[
+            ("grpc.max_send_message_length", 1024 * 1024 * 1024),
+            ("grpc.max_receive_message_length", 1024 * 1024 * 1024),])
         self.data_service_stub = self.data_service_pb2_grpc.DataServiceStub(self.channel)  # ← Add this
         self.multi_stub = self.data_service_pb2_grpc.MultiDatasetServiceStub(self.channel)
     
