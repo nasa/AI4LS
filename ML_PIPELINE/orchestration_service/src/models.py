@@ -130,6 +130,9 @@ class PipelineConfig(BaseModel):
     # gene filter), so DESeq2's statistics and the GO background aren't limited to the models' gene panel;
     # "panel": the same genes as the models (the old behaviour).
     deseq2_scope: Literal["transcriptome", "panel"] = "transcriptome"
+    deseq2_design: Optional[str] = None  # DESeq2 formula, e.g. "~ study + condition" or "~ condition". Terms:
+                                         # condition (required; the flight vs ground test) and study (each sample's
+                                         # OSD study). None = use deseq2_block_study. Overrides it when set.
     deseq2_block_study: bool = True      # design ~ study + condition (flight effect within studies), when there
                                          # are >= 2 studies and at least one has both groups
     deseq2_min_count: int = Field(default=10, ge=0)   # transcriptome: keep genes with >= this many reads in at

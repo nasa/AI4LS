@@ -567,6 +567,10 @@ def _prune_jobs():
 def _validate_pipeline_request(request: PipelineRequest):
     if not request.dataset_id and not request.osd_ids:
         raise HTTPException(status_code=400, detail="Either 'dataset_id' or 'osd_ids' must be provided")
+    try:
+        _parse_deseq2_design(getattr(request.config, "deseq2_design", None))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     for algo in request.config.ensemble_algorithms:
         if algo not in VALID_ALGORITHMS:
             raise HTTPException(
@@ -633,16 +637,43 @@ def _deseq2_cache_key(request: PipelineRequest, condition_col: str, factor_value
         "treatment": factor_values[1],
         "padj": DESEQ2_PADJ_THRESHOLD,
         "log2fc": DESEQ2_LOG2FC_THRESHOLD,
-        **_deseq2_options(request),
+        **{k: v for k, v in _deseq2_options(request).items() if k != "design"},   # block_study carries it
     }
     digest = hashlib.sha1(json.dumps(key, sort_keys=True).encode()).hexdigest()[:12]
     return f"deseq2_{digest}"
 
 
+DESEQ2_DESIGN_TERMS = {"condition": "condition", "study": "study", "source_dataset": "study"}
+
+
+def _parse_deseq2_design(text: Optional[str]) -> Optional[List[str]]:
+    """'~ study + condition' -> ['study', 'condition'] (None if text is empty). Raises ValueError if the
+    formula isn't one the pipeline can build: main effects only, from the terms it has for every sample."""
+    if text is None or not str(text).strip():
+        return None
+    f = " ".join(str(text).split())
+    if not f.startswith("~"):
+        raise ValueError(f"deseq2_design must start with '~' (e.g. '~ study + condition'), got {text!r}")
+    raw = [t.strip() for t in f[1:].split("+")]
+    if any(not t for t in raw):
+        raise ValueError(f"deseq2_design {text!r}: empty term")
+    bad = [t for t in raw if t.lower() not in DESEQ2_DESIGN_TERMS]
+    if bad:
+        raise ValueError(f"deseq2_design {text!r}: unsupported term(s) {bad}. Available: condition (required) and "
+                         f"study (the sample's OSD study); main effects only, no interactions or '0'/'-1'")
+    terms = list(dict.fromkeys(DESEQ2_DESIGN_TERMS[t.lower()] for t in raw))
+    if "condition" not in terms:
+        raise ValueError(f"deseq2_design {text!r} must include 'condition' (it is what DESeq2 tests)")
+    return [t for t in terms if t != "condition"] + ["condition"]     # the tested variable last, as DESeq2 expects
+
+
 def _deseq2_options(request: PipelineRequest) -> dict:
     cfg = request.config
     scope = getattr(cfg, "deseq2_scope", "transcriptome")
-    return {"scope": scope, "block_study": bool(getattr(cfg, "deseq2_block_study", True)),
+    terms = _parse_deseq2_design(getattr(cfg, "deseq2_design", None))
+    if terms is None:                                             # no formula: the deseq2_block_study switch
+        terms = (["study"] if getattr(cfg, "deseq2_block_study", True) else []) + ["condition"]
+    return {"scope": scope, "design": "~ " + " + ".join(terms), "block_study": "study" in terms,
             **({"min_count": int(getattr(cfg, "deseq2_min_count", 10))} if scope == "transcriptome" else {})}
 
 
@@ -1404,6 +1435,9 @@ def _execute_pipeline(job: PipelineJob):
                                                 "(the models' panel) ")
                                              + f"x {din['samples']} samples; design "
                                              + ("~ study + condition" if din["covariates"] else "~ condition")
+                                             + (f" (requested {_deseq2_options(request)['design']})"
+                                                if bool(din["covariates"]) != _deseq2_options(request)["block_study"]
+                                                else "")
                                              + (f" ({'; '.join(din['notes'])})" if din["notes"] else "")})
                         deseq2_result = bio_client.run_deseq2(
                             dataset_id=deseq2_input,
