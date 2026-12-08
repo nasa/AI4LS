@@ -19,11 +19,11 @@ note "moon-test" needs to be of type t4g.large to support all the containers
 
 10. in "Instance state" drop-down, select "Start instance" and note the IP addresses assigned to the nodes
 
-11. ssh -i JupyterLab.pem ec2-user@52.5.52.204
+11. ssh -i <pem> ec2-user@<bridge-ip>
 
 12. su - fluid (password = fluid)
 
-13. in another terminal window, ssh into bridge (52.5.52.204) as ec2-user
+13. in another terminal window, ssh into bridge as ec2-user
 
 14. sudo -s
 
