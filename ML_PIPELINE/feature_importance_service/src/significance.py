@@ -121,8 +121,8 @@ def _shuffle(y_all: np.ndarray, groups: Optional[np.ndarray], rng: np.random.Gen
 def matched_bins(X: pd.DataFrame, n_bins: int) -> np.ndarray:
     """Bin id per gene: quantile bins of the mean, then quantile bins of the variance within each mean bin."""
     V = X.to_numpy(dtype=float)
-    if np.nanmin(V) >= 0:
-        V = np.log1p(V)                      # counts: compare on the log scale
+    if np.nanmin(V) >= 0 and np.allclose(V, np.round(V)):
+        V = np.log1p(V)                      # raw counts: compare on the log scale (log2 CPM / VST as they are)
     m, v = np.nanmean(V, axis=0), np.nanvar(V, axis=0)
     k = max(1, min(int(n_bins), int(np.sqrt(V.shape[1] / 20))))   # keep >= ~20 genes per bin
     mb = pd.qcut(pd.Series(m).rank(method="first"), k, labels=False).to_numpy()
