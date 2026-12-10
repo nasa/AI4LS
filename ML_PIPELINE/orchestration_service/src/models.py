@@ -132,7 +132,16 @@ class PipelineConfig(BaseModel):
     # within_study: highest SD of log2 CPM within studies; mean: highest mean log2 CPM (no variance criterion);
     # dispersion: highest variance of log2 CPM relative to genes of similar mean; all_expressed: every gene with
     # median CPM >= center_min_cpm (min_features ignored). All but cv use center_min_cpm as the expression cut.
-    gene_filter: Optional[Literal["cv", "within_study", "mean", "dispersion", "all_expressed"]] = None
+    gene_filter: Optional[Literal["cv", "sd", "within_study", "mean", "dispersion", "all_expressed"]] = None
+    # cv and sd: computed on raw counts ("counts", the data service's CV filter) or on the models' input scale
+    # ("model_input": log2 CPM, or VST when ml_input is "vst"; genes with median CPM >= center_min_cpm).
+    # sd is always on the models' input scale (SD of raw counts just ranks by expression).
+    gene_filter_on: Literal["counts", "model_input"] = "counts"
+    # What the ML models and TabPFN are given: "counts" (raw; the in-model trans_list log step applies),
+    # "log2_cpm" or "vst" (DESeq2-style variance-stabilizing transformation, blind, computed on all samples
+    # without labels). With log2_cpm/vst the in-model log step is skipped; standardizing still applies.
+    # center_by_study centers whichever scale this is within each study.
+    ml_input: Literal["counts", "log2_cpm", "vst"] = "counts"
     center_by_study: bool = False
     center_min_cpm: float = Field(default=1.0, ge=0)   # candidate genes need median CPM >= this
     # Leave-one-study-out evaluation of every model: train on all studies but one, test on that one

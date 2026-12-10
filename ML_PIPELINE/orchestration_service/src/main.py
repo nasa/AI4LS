@@ -14,6 +14,7 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Dict, List, Optional, Tuple
+from src.vst import vst as _vst, log2_cpm as _log2_cpm
 import grpc
 import pandas as pd
 
@@ -638,7 +639,19 @@ def _data_settings(request: PipelineRequest) -> dict:
         **({"gene_filter": _gene_filter(request), "center_min_cpm": float(cfg.center_min_cpm)}
            if getattr(cfg, "gene_filter", None) and getattr(cfg, "gene_filter") !=
            ("within_study" if getattr(cfg, "center_by_study", False) else "cv") else {}),
+        **({"gene_filter_on": "model_input", "filter_scale": _model_scale_name(request),
+            "center_min_cpm": float(cfg.center_min_cpm)} if _filter_on_model_scale(request) else {}),
     }
+
+
+def _model_scale_name(request: PipelineRequest) -> str:
+    """The scale the models see (before standardizing): log2 CPM unless ml_input is vst."""
+    return "vst" if getattr(request.config, "ml_input", "counts") == "vst" else "log2_cpm"
+
+
+def _filter_on_model_scale(request: PipelineRequest) -> bool:
+    gf = _gene_filter(request)
+    return gf == "sd" or (gf == "cv" and getattr(request.config, "gene_filter_on", "counts") == "model_input")
 
 
 def _deseq2_cache_key(request: PipelineRequest, condition_col: str, factor_values: List[str]) -> str:
@@ -1025,6 +1038,17 @@ def _select_genes_expression(df, method: str, n_genes: int, min_cpm: float, prot
     return df[chosen + other], lib, info
 
 
+def _center_values(df, studies: Dict[str, str], protected):
+    """Subtract each study's mean from every gene (values already on the models' scale)."""
+    labels = _study_labels(df.index, studies)
+    df, labels = df[labels.notna()], labels[labels.notna()]
+    genes = _gene_columns(df, protected)
+    L = df[genes].astype(float)
+    L = L - L.groupby(labels.to_numpy()).transform("mean")
+    other = [c for c in df.columns if c not in genes and pd.api.types.is_numeric_dtype(df[c])]
+    return pd.concat([L, df[other]], axis=1)
+
+
 def _within_study_centered(counts, studies: Dict[str, str], lib, protected):
     """log2 CPM (library sizes over all genes, from before the gene filter) with each study's mean
     subtracted per gene, plus the numeric non-gene columns (the target). For the ML models."""
@@ -1265,7 +1289,36 @@ def _execute_pipeline(job: PipelineJob):
         transcriptome_id = transformed_id      # every gene that passed the biotype filter: DESeq2's input
         # ── Gene filter (gene_filter): within-study variability, CV on the pooled data, mean, dispersion, or all ──
         gene_filter = _gene_filter(request)
-        if gene_filter in ("mean", "dispersion", "all_expressed"):
+        ml_input = getattr(request.config, "ml_input", "counts")
+        model_scale, scale_info = None, {}
+        if ml_input != "counts" or _filter_on_model_scale(request):
+            scale_name = _model_scale_name(request)
+            job.emit({"status": "filtering", "progress_percent": 25,
+                      "message": f"Computing {'VST' if scale_name == 'vst' else 'log2 CPM'} of every gene..."})
+            full = data_client.get_dataset(transformed_id)
+            g_all = _gene_columns(full, protected)
+            Xc = full[g_all].astype(float)
+            expressed = (Xc.div(Xc.sum(axis=1).replace(0, float("nan")), axis=0) * 1e6).median(axis=0) \
+                >= request.config.center_min_cpm
+            if scale_name == "vst":
+                model_scale, scale_info = _vst(Xc)
+            else:
+                model_scale = _log2_cpm(Xc)
+            del Xc
+        if gene_filter in ("cv", "sd") and _filter_on_model_scale(request):
+            n_genes = request.config.min_features or 1000
+            L = model_scale.loc[:, expressed]
+            sd, mean = L.std(axis=0), L.mean(axis=0)
+            stat = sd if gene_filter == "sd" else (sd / mean.where(mean > 0)).fillna(0)
+            chosen = stat.sort_values(ascending=False).head(n_genes).index.tolist()
+            other = [c for c in full.columns if c not in g_all and pd.api.types.is_numeric_dtype(full[c])]
+            transformed_id = data_client.upload_dataframe(full[chosen + other], f"{gene_filter}ms_{pipeline_id[:8]}")
+            dataset_chain.append(transformed_id)
+            job.emit({"status": "filtering", "progress_percent": 30,
+                      "message": f"Gene filter '{gene_filter}' on {_model_scale_name(request).replace('_', ' ')}: kept "
+                                 f"{len(chosen):,} of {int(expressed.sum()):,} expressed genes "
+                                 f"(median CPM >= {request.config.center_min_cpm:g})"})
+        elif gene_filter in ("mean", "dispersion", "all_expressed"):
             n_genes = request.config.min_features or 1000
             what = {"mean": f"the {n_genes} most highly expressed genes",
                     "dispersion": f"the {n_genes} genes most variable for their mean expression",
@@ -1304,6 +1357,8 @@ def _execute_pipeline(job: PipelineJob):
                                  f"across {info['studies']} studies"
                                  + (f"; {info['samples_dropped']} samples without a study left out"
                                     if info["samples_dropped"] else "")})
+        elif gene_filter == "sd":
+            raise RuntimeError("gene_filter 'sd' needs the models' input scale")   # handled above
         elif gene_filter == "cv":
             logger.info(f"Pipeline {pipeline_id}: Filtering to {request.config.min_features} features by CV...")
             job.emit({"status": "filtering", "message": "Filtering features by CV...", "progress_percent": 25})
@@ -1323,6 +1378,18 @@ def _execute_pipeline(job: PipelineJob):
                       "message": f"Filtered to {filter_response_dict['filtered_features']} features",
                       "progress_percent": 30})
 
+        # The models' input on its own scale (log2 CPM / VST), for the panel's genes and samples
+        ml_pre_id = None
+        if ml_input != "counts":
+            panel_counts = data_client.get_dataset(transformed_id)
+            pg = [g for g in _gene_columns(panel_counts, protected) if g in model_scale.columns]
+            other = [c for c in panel_counts.columns if c not in _gene_columns(panel_counts, protected)
+                     and pd.api.types.is_numeric_dtype(panel_counts[c])]
+            ml_pre = pd.concat([model_scale.loc[panel_counts.index, pg], panel_counts[other]], axis=1)
+            ml_pre_id = data_client.upload_dataframe(ml_pre, f"{ml_input}_{pipeline_id[:8]}")
+            del panel_counts, ml_pre
+        model_scale = None
+
         # ── Ensembl IDs -> gene symbols (non-fatal) ──
         logger.info(f"Pipeline {pipeline_id}: Converting Ensembl IDs to gene symbols...")
         job.emit({"status": "converting", "message": "Converting feature names...", "progress_percent": 32})
@@ -1340,11 +1407,34 @@ def _execute_pipeline(job: PipelineJob):
                 logger.warning(f"Feature conversion failed: {convert_result['error_message']}")
         except Exception as e:
             logger.warning(f"Feature conversion error: {e}")
+        if ml_pre_id:            # same names for the models' input
+            try:
+                conv = data_client.convert_feature_names(ml_pre_id)
+                if conv["success"]:
+                    ml_pre_id = conv["converted_dataset_id"]
+            except Exception as e:
+                logger.warning(f"Feature conversion error (models' input): {e}")
 
         # ── The models' data: within-study centered log2 CPM, or the same counts as DESeq2 ──
         ml_dataset_id = transformed_id
         trans_list = request.config.trans_list or ""
-        if getattr(request.config, "center_by_study", False):
+        if ml_pre_id:
+            ml_dataset_id = ml_pre_id
+            trans_list = ",".join(t for t in trans_list.split(",") if t.strip() and t.strip() != "l")
+            label = {"vst": "VST", "log2_cpm": "log2 CPM"}[ml_input]
+            if getattr(request.config, "center_by_study", False):
+                if not study_labels:
+                    study_labels = _sample_studies_for(data_client.get_dataset(ml_pre_id).index,
+                                                       dataset_chain, study_datasets, pipeline_id)
+                centered = _center_values(data_client.get_dataset(ml_pre_id), study_labels, protected)
+                ml_dataset_id = data_client.upload_dataframe(centered, f"centered_{pipeline_id[:8]}")
+                label += f" centered within each study ({centered.shape[0]} samples)"
+            job.emit({"status": "converting", "progress_percent": 34,
+                      "message": f"Models get {label}"
+                                 + (f" (dispersion trend {scale_info['asymptDisp']:.3f} + "
+                                    f"{scale_info['extraPois']:.2f}/mean)" if scale_info else "")
+                                 + f"; in-model transforms: {trans_list or 'none'}"})
+        elif getattr(request.config, "center_by_study", False):
             if not study_labels:
                 study_labels = _sample_studies_for(data_client.get_dataset(transformed_id).index,
                                                    dataset_chain, study_datasets, pipeline_id)
@@ -1624,6 +1714,8 @@ def _execute_pipeline(job: PipelineJob):
                 "fi_null_pooling": getattr(request.config, "fi_null_pooling", "all"),
                 "fi_null_bins": getattr(request.config, "fi_null_bins", 5),
                 "gene_filter": _gene_filter(request),
+                "gene_filter_on": "model_input" if _filter_on_model_scale(request) else "counts",
+                "ml_input": getattr(request.config, "ml_input", "counts"),
                 "center_by_study": getattr(request.config, "center_by_study", False),
                 "center_min_cpm": getattr(request.config, "center_min_cpm", None),
                 "loso_evaluation": getattr(request.config, "loso_evaluation", False),
