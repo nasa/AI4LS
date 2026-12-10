@@ -606,6 +606,15 @@ _deseq2_cache_lock = threading.Lock()
 _deseq2_key_locks: Dict[str, threading.Lock] = {}
 
 
+def _gene_filter(request: PipelineRequest) -> str:
+    gf = getattr(request.config, "gene_filter", None)
+    if gf:
+        return gf
+    if getattr(request.config, "center_by_study", False):
+        return "within_study"
+    return "cv" if (request.config.min_features or 0) > 0 else "none"
+
+
 def _data_settings(request: PipelineRequest) -> dict:
     """Every setting that determines the final dataset (the counts DESeq2 and CRISP are given)."""
     cfg = request.config
@@ -625,6 +634,10 @@ def _data_settings(request: PipelineRequest) -> dict:
         "min_features": cfg.min_features or 0,
         **({"center_by_study": True, "center_min_cpm": float(cfg.center_min_cpm)}
            if getattr(cfg, "center_by_study", False) else {}),
+        # only when it differs from what the older pipeline did, so earlier cache entries stay valid
+        **({"gene_filter": _gene_filter(request), "center_min_cpm": float(cfg.center_min_cpm)}
+           if getattr(cfg, "gene_filter", None) and getattr(cfg, "gene_filter") !=
+           ("within_study" if getattr(cfg, "center_by_study", False) else "cv") else {}),
     }
 
 
@@ -983,6 +996,35 @@ def _select_genes_within_study(df, studies: Dict[str, str], n_genes: int, min_cp
     return df[chosen + other], lib, info
 
 
+def _select_genes_expression(df, method: str, n_genes: int, min_cpm: float, protected):
+    """Gene panel chosen on log2 CPM of genes with median CPM >= min_cpm: "mean" (highest mean), "dispersion"
+    (highest variance relative to the running median variance of genes of similar mean) or "all_expressed".
+    Returns (counts of the chosen genes plus the numeric non-gene columns, library sizes, info)."""
+    import numpy as np
+    genes = _gene_columns(df, protected)
+    X = df[genes].astype(float)
+    lib = X.sum(axis=1)
+    cpm = X.div(lib.replace(0, np.nan), axis=0) * 1e6
+    expressed = cpm.median(axis=0) >= min_cpm
+    L = np.log2(cpm.loc[:, expressed] + 1)
+    mean, var = L.mean(axis=0), L.var(axis=0)
+    if method == "all_expressed":
+        chosen = list(L.columns)
+    elif method == "mean":
+        chosen = mean.sort_values(ascending=False).head(n_genes).index.tolist()
+    elif method == "dispersion":
+        order = mean.sort_values().index
+        k = max(25, len(order) // 50)
+        trend = var[order].rolling(k, center=True, min_periods=1).median()
+        resid = np.log((var[order] + 1e-8) / (trend + 1e-8))
+        chosen = resid.sort_values(ascending=False).head(n_genes).index.tolist()
+    else:
+        raise ValueError(f"unknown gene_filter {method!r}")
+    other = [c for c in df.columns if c not in genes and pd.api.types.is_numeric_dtype(df[c])]
+    info = {"genes_before": len(genes), "candidates": int(expressed.sum()), "genes_after": len(chosen)}
+    return df[chosen + other], lib, info
+
+
 def _within_study_centered(counts, studies: Dict[str, str], lib, protected):
     """log2 CPM (library sizes over all genes, from before the gene filter) with each study's mean
     subtracted per gene, plus the numeric non-gene columns (the target). For the ML models."""
@@ -1221,8 +1263,28 @@ def _execute_pipeline(job: PipelineJob):
                       "progress_percent": 24})
 
         transcriptome_id = transformed_id      # every gene that passed the biotype filter: DESeq2's input
-        # ── Gene filter: within-study variability (center_by_study) or CV on the pooled data ──
-        if getattr(request.config, "center_by_study", False):
+        # ── Gene filter (gene_filter): within-study variability, CV on the pooled data, mean, dispersion, or all ──
+        gene_filter = _gene_filter(request)
+        if gene_filter in ("mean", "dispersion", "all_expressed"):
+            n_genes = request.config.min_features or 1000
+            what = {"mean": f"the {n_genes} most highly expressed genes",
+                    "dispersion": f"the {n_genes} genes most variable for their mean expression",
+                    "all_expressed": "every expressed gene"}[gene_filter]
+            job.emit({"status": "filtering", "progress_percent": 25, "message": f"Selecting {what}..."})
+            full = data_client.get_dataset(transformed_id)
+            if getattr(request.config, "center_by_study", False):
+                study_labels = _sample_studies_for(full.index, dataset_chain, study_datasets, pipeline_id)
+            counts, lib_sizes, info = _select_genes_expression(full, gene_filter, n_genes,
+                                                               request.config.center_min_cpm, protected)
+            del full
+            transformed_id = data_client.upload_dataframe(counts, f"{gene_filter[:6]}_{pipeline_id[:8]}")
+            dataset_chain.append(transformed_id)
+            job.emit({"status": "filtering", "progress_percent": 30,
+                      "message": f"Gene filter '{gene_filter}': kept {info['genes_after']:,} of {info['candidates']:,} "
+                                 f"expressed genes (median CPM >= {request.config.center_min_cpm:g})"
+                                 + (" — slow: every model and the significance test run on all of them"
+                                    if gene_filter == "all_expressed" and info["genes_after"] > 5000 else "")})
+        elif gene_filter == "within_study":
             n_genes = request.config.min_features or 1000
             job.emit({"status": "filtering", "progress_percent": 25,
                       "message": f"Selecting the {n_genes} genes that vary most within studies..."})
@@ -1242,7 +1304,7 @@ def _execute_pipeline(job: PipelineJob):
                                  f"across {info['studies']} studies"
                                  + (f"; {info['samples_dropped']} samples without a study left out"
                                     if info["samples_dropped"] else "")})
-        elif request.config.min_features and request.config.min_features > 0:
+        elif gene_filter == "cv":
             logger.info(f"Pipeline {pipeline_id}: Filtering to {request.config.min_features} features by CV...")
             job.emit({"status": "filtering", "message": "Filtering features by CV...", "progress_percent": 25})
 
@@ -1283,6 +1345,9 @@ def _execute_pipeline(job: PipelineJob):
         ml_dataset_id = transformed_id
         trans_list = request.config.trans_list or ""
         if getattr(request.config, "center_by_study", False):
+            if not study_labels:
+                study_labels = _sample_studies_for(data_client.get_dataset(transformed_id).index,
+                                                   dataset_chain, study_datasets, pipeline_id)
             centered = _within_study_centered(data_client.get_dataset(transformed_id), study_labels, lib_sizes,
                                               protected)
             ml_dataset_id = data_client.upload_dataframe(centered, f"centered_{pipeline_id[:8]}")
@@ -1344,12 +1409,28 @@ def _execute_pipeline(job: PipelineJob):
         logger.info(f"Pipeline {pipeline_id}: Computing feature importance...")
         fi_methods = request.config.fi_methods or ["permutation"]
         feature_importance_results = {}
+        null_shuffle = getattr(request.config, "fi_null_shuffle", "all")
+        null_params = {"null_pooling": getattr(request.config, "fi_null_pooling", "all"),
+                       "null_bins": getattr(request.config, "fi_null_bins", 5), "null_shuffle": "all"}
+        if request.config.fi_n_permutations and null_shuffle == "within_study":
+            if not study_labels and len(study_datasets) >= 2:
+                study_labels = _sample_studies_for(data_client.get_dataset(ml_dataset_id).index,
+                                                   dataset_chain, study_datasets, pipeline_id)
+            if study_labels and len(set(study_labels.values())) >= 2:
+                null_params.update({"null_shuffle": "within_study", "sample_groups": json.dumps(study_labels)})
+            else:
+                job.emit({"status": "feature_importance", "progress_percent": 55,
+                          "message": "fi_null_shuffle 'within_study' needs samples from >= 2 studies; "
+                                     "shuffling labels across all samples instead"})
         for i, model in enumerate(models, start=1):
             model_id = model["model_id"]
             job.emit({"status": "feature_importance",
                       "message": f"Feature importance {i}/{len(models)}: {model.get('algorithm', model_id)} "
                                  f"({', '.join(fi_methods)}"
                                  + (f"; significance test: {request.config.fi_n_permutations} label shuffles"
+                                    + (" within studies" if null_params["null_shuffle"] == "within_study" else "")
+                                    + (", null matched on mean/variance" if null_params["null_pooling"] == "matched"
+                                       else "")
                                     if request.config.fi_n_permutations and "permutation" in fi_methods else "")
                                  + ")...",
                       "progress_percent": 55 + int(25 * (i - 1) / len(models))})
@@ -1357,7 +1438,7 @@ def _execute_pipeline(job: PipelineJob):
                 model_id=model_id, dataset_id=ml_dataset_id, methods=fi_methods,
                 params={"n_permutations": request.config.fi_n_permutations, "n_repeats": request.config.fi_n_repeats,
                         "alpha": request.config.fi_alpha, "scoring": request.config.fi_scoring,
-                        "random_state": request.config.random_state or 42})
+                        "random_state": request.config.random_state or 42, **null_params})
             if fi_result.get("success"):
                 feature_importance_results[model_id] = fi_result.get("importances", {})
             else:
@@ -1539,6 +1620,10 @@ def _execute_pipeline(job: PipelineJob):
                 "fi_methods": fi_methods,
                 "fi_n_permutations": request.config.fi_n_permutations, "fi_n_repeats": request.config.fi_n_repeats,
                 "fi_alpha": request.config.fi_alpha, "fi_scoring": request.config.fi_scoring,
+                "fi_null_shuffle": getattr(request.config, "fi_null_shuffle", "all"),
+                "fi_null_pooling": getattr(request.config, "fi_null_pooling", "all"),
+                "fi_null_bins": getattr(request.config, "fi_null_bins", 5),
+                "gene_filter": _gene_filter(request),
                 "center_by_study": getattr(request.config, "center_by_study", False),
                 "center_min_cpm": getattr(request.config, "center_min_cpm", None),
                 "loso_evaluation": getattr(request.config, "loso_evaluation", False),

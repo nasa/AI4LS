@@ -131,10 +131,17 @@ class FeatureImportanceServiceImpl(feature_importance_service_pb2_grpc.FeatureIm
                     n_repeats = int(params.get("n_repeats", 5))
                     n_perm = int(params.get("n_permutations", 0))
                     if n_perm > 0 and X_train is not None:
+                        import json as _json
+                        shuffle = params.get("null_shuffle") or "all"
+                        sg = _json.loads(params.get("sample_groups") or "{}") if shuffle == "within_study" else {}
                         res = permutation_test(
                             model, X_train, y_train, X_test, y_test, n_permutations=n_perm, n_repeats=n_repeats,
                             alpha=float(params.get("alpha", 0.05)), scoring=params.get("scoring", "brier"),
-                            random_state=int(params.get("random_state", 42)))
+                            random_state=int(params.get("random_state", 42)),
+                            shuffle=shuffle, pooling=params.get("null_pooling") or "all",
+                            n_bins=int(params.get("null_bins") or 5),
+                            groups_train=[sg.get(str(i)) for i in X_train.index] if sg else None,
+                            groups_test=[sg.get(str(i)) for i in X_test.index] if sg else None)
                         scores = res["table"].to_dict(orient="records")
                         metadata = {"execution_time": f"{time.time() - start_time:.2f}s",
                                     "data": "test samples",
