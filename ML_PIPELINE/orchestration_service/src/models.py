@@ -110,6 +110,12 @@ class PipelineConfig(BaseModel):
     fi_n_repeats: int = Field(default=5, ge=1, le=100)        # shuffles of each gene per importance estimate
     fi_alpha: float = Field(default=0.05, gt=0, le=1)        # BH-adjusted p-value cutoff
     fi_scoring: Literal["brier", "accuracy"] = "brier"     # brier = uses predicted probabilities (more power)
+    # Null of the significance test. fi_null_shuffle "within_study": labels shuffled only within each OSD study,
+    # so genes that merely separate studies aren't called significant. fi_null_pooling "matched": each gene is
+    # compared only with null importances of genes of similar mean and variance (fi_null_bins x fi_null_bins bins).
+    fi_null_shuffle: Literal["all", "within_study"] = "all"
+    fi_null_pooling: Literal["all", "matched"] = "all"
+    fi_null_bins: int = Field(default=5, ge=1, le=20)
     trans_list: Optional[str] = "s,l"
     # Cross-validation on the training split only (the test split is scored once at the end).
     tune_hyperparameters: bool = False          # True -> GridSearchCV per model; False -> plain k-fold CV estimate
@@ -121,6 +127,12 @@ class PipelineConfig(BaseModel):
     # filter on pooled data picks those. center_by_study=True: genes are picked by their variability within
     # studies, and the ML models (and their feature importance) get log2 CPM centered within each study, so
     # they can only use within-study differences. DESeq2 and CRISP get the raw counts of the same genes.
+    # How the models' gene panel (min_features genes) is chosen. None = "within_study" if center_by_study, else
+    # "cv". cv: highest coefficient of variation of raw counts, pooled across studies (data service);
+    # within_study: highest SD of log2 CPM within studies; mean: highest mean log2 CPM (no variance criterion);
+    # dispersion: highest variance of log2 CPM relative to genes of similar mean; all_expressed: every gene with
+    # median CPM >= center_min_cpm (min_features ignored). All but cv use center_min_cpm as the expression cut.
+    gene_filter: Optional[Literal["cv", "within_study", "mean", "dispersion", "all_expressed"]] = None
     center_by_study: bool = False
     center_min_cpm: float = Field(default=1.0, ge=0)   # candidate genes need median CPM >= this
     # Leave-one-study-out evaluation of every model: train on all studies but one, test on that one

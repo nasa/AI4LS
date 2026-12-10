@@ -17,6 +17,15 @@ p-value:   pooled over genes and permutations, p_g = (1 + #{null >= observed_g})
            inside the model's pipeline.
 padj:      Benjamini-Hochberg across genes. significant = padj < alpha and observed importance > 0.
 
+Options against study and variance effects:
+shuffle="within_study": labels are shuffled only among samples of the same study (groups), so the null keeps
+           each study's flight/ground mix. A gene that only separates studies then gets as much importance in
+           the null as in the real data, and only within-study flight effects stand out. Studies with one group
+           keep their labels (they carry no within-study information).
+pooling="matched": each gene is compared only with the null importances of genes like it: genes are binned by
+           mean, then by variance within each mean bin (n_bins x n_bins bins, on log1p values for counts), so a
+           gene's extra variance for its mean gives it no advantage over its own null.
+
 Permutation importance is computed with one prediction call per chunk of genes (all shuffled
 copies stacked), which is what makes 100 permutations affordable.
 """
@@ -98,9 +107,36 @@ def _single_thread(est):
     return est
 
 
-def _null_once(model, X_train, X_test, y_all, n_train, n_repeats, scoring, seed):
+def _shuffle(y_all: np.ndarray, groups: Optional[np.ndarray], rng: np.random.Generator) -> np.ndarray:
+    """Permute labels across all samples, or within each group (study) when groups are given."""
+    if groups is None:
+        return rng.permutation(y_all)
+    y_perm = y_all.copy()
+    for g in pd.unique(groups):
+        idx = np.flatnonzero(groups == g)
+        y_perm[idx] = y_all[rng.permutation(idx)]
+    return y_perm
+
+
+def matched_bins(X: pd.DataFrame, n_bins: int) -> np.ndarray:
+    """Bin id per gene: quantile bins of the mean, then quantile bins of the variance within each mean bin."""
+    V = X.to_numpy(dtype=float)
+    if np.nanmin(V) >= 0:
+        V = np.log1p(V)                      # counts: compare on the log scale
+    m, v = np.nanmean(V, axis=0), np.nanvar(V, axis=0)
+    k = max(1, min(int(n_bins), int(np.sqrt(V.shape[1] / 20))))   # keep >= ~20 genes per bin
+    mb = pd.qcut(pd.Series(m).rank(method="first"), k, labels=False).to_numpy()
+    bins = np.zeros(len(m), dtype=int)
+    for b in range(k):
+        idx = np.flatnonzero(mb == b)
+        vb = pd.qcut(pd.Series(v[idx]).rank(method="first"), min(k, len(idx)), labels=False).to_numpy()
+        bins[idx] = b * k + vb
+    return bins
+
+
+def _null_once(model, X_train, X_test, y_all, n_train, n_repeats, scoring, seed, groups=None):
     rng = np.random.default_rng(seed)
-    y_perm = rng.permutation(y_all)
+    y_perm = _shuffle(y_all, groups, rng)
     m = _single_thread(clone(model))
     m.fit(X_train, y_perm[:n_train])
     return permutation_importances(m, X_test, y_perm[n_train:], n_repeats, rng, scoring)
@@ -109,9 +145,15 @@ def _null_once(model, X_train, X_test, y_all, n_train, n_repeats, scoring, seed)
 def permutation_test(model, X_train: pd.DataFrame, y_train, X_test: pd.DataFrame, y_test,
                      n_permutations: int = 100, n_repeats: int = 5, alpha: float = 0.05,
                      scoring: str = "accuracy", random_state: int = 42,
-                     n_jobs: Optional[int] = None) -> Dict:
+                     n_jobs: Optional[int] = None, groups_train=None, groups_test=None,
+                     shuffle: str = "all", pooling: str = "all", n_bins: int = 5) -> Dict:
     """Returns {"table": DataFrame(feature_name, importance, pvalue, padj, significant, rank), "metadata": {...}}.
-    `model` must already be fitted on (X_train, y_train)."""
+    `model` must already be fitted on (X_train, y_train). shuffle "within_study" needs groups_train/groups_test
+    (each sample's study, same order as X_train/X_test)."""
+    if shuffle not in ("all", "within_study"):
+        raise ValueError("shuffle must be 'all' or 'within_study'")
+    if pooling not in ("all", "matched"):
+        raise ValueError("pooling must be 'all' or 'matched'")
     if scoring not in SCORINGS:
         raise ValueError(f"scoring must be one of {SCORINGS}")
     if scoring == "brier" and not hasattr(model, "predict_proba"):
@@ -127,10 +169,22 @@ def permutation_test(model, X_train: pd.DataFrame, y_train, X_test: pd.DataFrame
     # services killed.
     n_jobs = n_jobs if n_jobs is not None else int(os.environ.get("FI_PERM_N_JOBS", "4"))
     y_all = np.concatenate([y_train, y_test])
+    groups, shuffle_note = None, "labels shuffled across all samples"
+    if shuffle == "within_study":
+        if groups_train is None or groups_test is None:
+            raise ValueError("shuffle='within_study' needs each sample's study (sample_groups)")
+        groups = np.array([("" if g is None else str(g)) for g in list(groups_train) + list(groups_test)],
+                          dtype=object)
+        both = [g for g in pd.unique(groups) if len(set(y_all[groups == g])) > 1]
+        shuffle_note = (f"labels shuffled within studies ({len(both)} of {len(pd.unique(groups))} studies "
+                        f"have both groups)")
+        if not both:
+            logger.warning("No study has both groups: the within-study null cannot change any label")
     seeds = np.random.SeedSequence(random_state).spawn(n_permutations)
     seeds = [int(s.generate_state(1)[0]) for s in seeds]
     def run_serial():
-        return [_null_once(model, X_train, X_test, y_all, len(y_train), n_repeats, scoring, s) for s in seeds]
+        return [_null_once(model, X_train, X_test, y_all, len(y_train), n_repeats, scoring, s, groups)
+                for s in seeds]
     if n_jobs == 1:
         null = run_serial()
     else:
@@ -147,14 +201,26 @@ def permutation_test(model, X_train: pd.DataFrame, y_train, X_test: pd.DataFrame
             pass
         try:
             null = Parallel(n_jobs=n_jobs)(delayed(_null_once)(model, X_train, X_test, y_all, len(y_train),
-                                                               n_repeats, scoring, s) for s in seeds)
+                                                               n_repeats, scoring, s, groups) for s in seeds)
         except Exception as e:
             logger.warning(f"Parallel permutation test failed ({type(e).__name__}: {e}); running serially")
             null = run_serial()
-    null = np.sort(np.concatenate(null))
-    n_null = len(null)
-    n_ge = n_null - np.searchsorted(null, observed, side="left")          # null values >= observed
-    p = (1 + n_ge) / (1 + n_null)
+    null = np.vstack(null)                                              # permutations x genes
+    if pooling == "matched":
+        bins = matched_bins(pd.concat([X_train, X_test]), n_bins)
+        p = np.ones(len(observed))
+        for b in np.unique(bins):
+            cols = np.flatnonzero(bins == b)
+            pool = np.sort(null[:, cols].ravel())
+            n_ge = len(pool) - np.searchsorted(pool, observed[cols], side="left")
+            p[cols] = (1 + n_ge) / (1 + len(pool))
+        n_bins_used, null_per_gene = int(len(np.unique(bins))), int(null.shape[0] * np.bincount(bins).min())
+    else:
+        pool = np.sort(null.ravel())
+        n_ge = len(pool) - np.searchsorted(pool, observed, side="left")    # null values >= observed
+        p = (1 + n_ge) / (1 + len(pool))
+        n_bins_used, null_per_gene = 1, int(null.size)
+    null = np.sort(null.ravel())
     p = np.where(observed > 0, p, 1.0)
     padj = _bh(p)
     table = pd.DataFrame({"feature_name": list(X_test.columns), "importance": observed, "pvalue": p, "padj": padj})
@@ -163,8 +229,11 @@ def permutation_test(model, X_train: pd.DataFrame, y_train, X_test: pd.DataFrame
     table["rank"] = np.arange(1, len(table) + 1)
     meta = {"n_permutations": n_permutations, "n_repeats": n_repeats, "alpha": alpha, "scoring": scoring,
             "n_significant": int(table["significant"].sum()), "n_test_samples": len(y_test),
+            "shuffle": shuffle, "shuffle_note": shuffle_note, "pooling": pooling, "n_bins": n_bins_used,
+            "min_null_values_per_gene": null_per_gene,
             "null_q95": float(np.quantile(null, 0.95)), "null_q99": float(np.quantile(null, 0.99)),
             "seconds": round(time.time() - t0, 1)}
-    logger.info(f"Permutation test ({n_permutations} label shuffles, {scoring}): "
+    logger.info(f"Permutation test ({n_permutations} label shuffles, {shuffle_note}; null pooled "
+                f"{'within ' + str(n_bins_used) + ' mean/variance bins' if pooling == 'matched' else 'over all genes'}; {scoring}): "
                 f"{meta['n_significant']} of {len(table)} genes significant at padj < {alpha} in {meta['seconds']} s")
     return {"table": table, "metadata": meta}
