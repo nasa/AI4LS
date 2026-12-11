@@ -1344,8 +1344,12 @@ def _execute_pipeline(job: PipelineJob):
             full = data_client.get_dataset(transformed_id)
             study_labels = _sample_studies_for(full.index, dataset_chain, study_datasets, pipeline_id)
             if len(set(study_labels.values())) < 2:
-                raise RuntimeError("center_by_study needs samples from at least two OSD studies "
-                                   f"(found {len(set(study_labels.values()))})")
+                # one study: variability within it is simply variability across all its samples
+                only = next(iter(set(study_labels.values())), None) or next(iter(study_datasets), None) or "study"
+                study_labels = {str(i): str(only) for i in full.index}
+                job.emit({"status": "filtering", "progress_percent": 26,
+                          "message": "One OSD study: 'within_study' gene filter ranks genes by their variability "
+                                     "across all samples (log2 CPM SD)"})
             counts, lib_sizes, info = _select_genes_within_study(
                 full, study_labels, n_genes, request.config.center_min_cpm, protected)
             del full
