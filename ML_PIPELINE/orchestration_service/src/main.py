@@ -641,6 +641,8 @@ def _data_settings(request: PipelineRequest) -> dict:
            ("within_study" if getattr(cfg, "center_by_study", False) else "cv") else {}),
         **({"gene_filter_on": "model_input", "filter_scale": _model_scale_name(request),
             "center_min_cpm": float(cfg.center_min_cpm)} if _filter_on_model_scale(request) else {}),
+        **({"tda_prefilter_genes": int(getattr(cfg, "tda_prefilter_genes", 5000)),
+            "tda_linkage": getattr(cfg, "tda_linkage", "single")} if _gene_filter(request) == "tda" else {}),
     }
 
 
@@ -651,7 +653,7 @@ def _model_scale_name(request: PipelineRequest) -> str:
 
 def _filter_on_model_scale(request: PipelineRequest) -> bool:
     gf = _gene_filter(request)
-    return gf == "sd" or (gf == "cv" and getattr(request.config, "gene_filter_on", "counts") == "model_input")
+    return gf in ("sd", "tda") or (gf == "cv" and getattr(request.config, "gene_filter_on", "counts") == "model_input")
 
 
 def _deseq2_cache_key(request: PipelineRequest, condition_col: str, factor_values: List[str]) -> str:
@@ -1287,8 +1289,24 @@ def _execute_pipeline(job: PipelineJob):
                       "progress_percent": 24})
 
         transcriptome_id = transformed_id      # every gene that passed the biotype filter: DESeq2's input
+        transcriptome_qc_id = None
+        if getattr(request.config, "keep_transcriptome", True):
+            try:     # whole transcriptome with gene symbols, for checks (contamination report); not filtered
+                qc = data_client.get_dataset(transcriptome_id)
+                conv = data_client.convert_feature_names(data_client.upload_dataframe(qc, f"txqc_{pipeline_id[:8]}"))
+                if conv["success"]:
+                    qc = data_client.get_dataset(conv["converted_dataset_id"])
+                qc, _ = _dedupe_gene_columns(qc, _gene_columns(qc, protected))
+                if len(study_datasets) >= 2:
+                    st = _sample_studies_for(qc.index, dataset_chain, study_datasets, pipeline_id)
+                    qc = qc.assign(source_dataset=[st.get(str(i), "") for i in qc.index])
+                transcriptome_qc_id = data_client.upload_dataframe(qc, f"txqc_{pipeline_id[:8]}_sym")
+                del qc
+            except Exception as e:
+                logger.warning(f"Pipeline {pipeline_id}: transcriptome for QC not kept: {e}")
         # ── Gene filter (gene_filter): within-study variability, CV on the pooled data, mean, dispersion, or all ──
         gene_filter = _gene_filter(request)
+        tda_info = None
         ml_input = getattr(request.config, "ml_input", "counts")
         model_scale, scale_info = None, {}
         if ml_input != "counts" or _filter_on_model_scale(request):
@@ -1305,19 +1323,33 @@ def _execute_pipeline(job: PipelineJob):
             else:
                 model_scale = _log2_cpm(Xc)
             del Xc
-        if gene_filter in ("cv", "sd") and _filter_on_model_scale(request):
+        if gene_filter in ("cv", "sd", "tda") and _filter_on_model_scale(request):
             n_genes = request.config.min_features or 1000
             L = model_scale.loc[:, expressed]
-            sd, mean = L.std(axis=0), L.mean(axis=0)
-            stat = sd if gene_filter == "sd" else (sd / mean.where(mean > 0)).fillna(0)
-            chosen = stat.sort_values(ascending=False).head(n_genes).index.tolist()
+            tda_note = ""
+            if gene_filter == "tda":
+                job.emit({"status": "filtering", "progress_percent": 27,
+                          "message": f"TDA gene selection: {getattr(request.config, 'tda_prefilter_genes', 5000):,} "
+                                     f"genes by MAD, Spearman distances, H0 persistence..."})
+                from src.tda import tda_select as _tda_select     # needs scipy; only loaded when used
+                chosen, tinfo = _tda_select(L, n_select=n_genes,
+                                            n_prefilter=getattr(request.config, "tda_prefilter_genes", 5000),
+                                            linkage_method=getattr(request.config, "tda_linkage", "single"))
+                tda_note = (f" ({tinfo.get('linkage')} linkage; {tinfo.get('n_components', len(chosen))} components; "
+                            f"largest holds {tinfo.get('largest_component', '-')} genes, "
+                            f"{tinfo.get('singletons', '-')} are single genes)")
+                tda_info = tinfo
+            else:
+                sd, mean = L.std(axis=0), L.mean(axis=0)
+                stat = sd if gene_filter == "sd" else (sd / mean.where(mean > 0)).fillna(0)
+                chosen = stat.sort_values(ascending=False).head(n_genes).index.tolist()
             other = [c for c in full.columns if c not in g_all and pd.api.types.is_numeric_dtype(full[c])]
             transformed_id = data_client.upload_dataframe(full[chosen + other], f"{gene_filter}ms_{pipeline_id[:8]}")
             dataset_chain.append(transformed_id)
             job.emit({"status": "filtering", "progress_percent": 30,
                       "message": f"Gene filter '{gene_filter}' on {_model_scale_name(request).replace('_', ' ')}: kept "
                                  f"{len(chosen):,} of {int(expressed.sum()):,} expressed genes "
-                                 f"(median CPM >= {request.config.center_min_cpm:g})"})
+                                 f"(median CPM >= {request.config.center_min_cpm:g})" + tda_note})
         elif gene_filter in ("mean", "dispersion", "all_expressed"):
             n_genes = request.config.min_features or 1000
             what = {"mean": f"the {n_genes} most highly expressed genes",
@@ -1720,6 +1752,9 @@ def _execute_pipeline(job: PipelineJob):
                 "gene_filter": _gene_filter(request),
                 "gene_filter_on": "model_input" if _filter_on_model_scale(request) else "counts",
                 "ml_input": getattr(request.config, "ml_input", "counts"),
+                **({"tda_prefilter_genes": getattr(request.config, "tda_prefilter_genes", 5000),
+                    "tda_linkage": getattr(request.config, "tda_linkage", "single")}
+                   if _gene_filter(request) == "tda" else {}),
                 "center_by_study": getattr(request.config, "center_by_study", False),
                 "center_min_cpm": getattr(request.config, "center_min_cpm", None),
                 "loso_evaluation": getattr(request.config, "loso_evaluation", False),
@@ -1736,6 +1771,8 @@ def _execute_pipeline(job: PipelineJob):
             "loso_results": loso_results,
             "tabpfn_results": tabpfn_result or {},
             "panel_genes": panel_genes or [],
+            "transcriptome_dataset_id": transcriptome_qc_id,
+            "tda_info": tda_info,
             "deseq2_dataset_id": (deseq2_result or {}).get("dataset_id"),
             "ml_dataset_id": ml_dataset_id,
             "transformed_dataset_id": transformed_id

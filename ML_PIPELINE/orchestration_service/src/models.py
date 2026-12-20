@@ -132,7 +132,16 @@ class PipelineConfig(BaseModel):
     # within_study: highest SD of log2 CPM within studies; mean: highest mean log2 CPM (no variance criterion);
     # dispersion: highest variance of log2 CPM relative to genes of similar mean; all_expressed: every gene with
     # median CPM >= center_min_cpm (min_features ignored). All but cv use center_min_cpm as the expression cut.
-    gene_filter: Optional[Literal["cv", "sd", "within_study", "mean", "dispersion", "all_expressed"]] = None
+    gene_filter: Optional[Literal["cv", "sd", "within_study", "mean", "dispersion", "all_expressed", "tda"]] = None
+    # tda: topological gene selection (src/tda.py) on the models' input scale: top tda_prefilter_genes by MAD,
+    # 1 - Spearman distance, H0 persistent homology (= single linkage) cut at the radius leaving min_features
+    # components, one medoid per component. tda_linkage "average"/"complete": cut that linkage's dendrogram
+    # into min_features clusters instead (one gene per co-expression module).
+    tda_prefilter_genes: int = Field(default=5000, ge=10)
+    tda_linkage: Literal["single", "average", "complete"] = "single"
+    # Keep the whole biotype-filtered transcriptome (gene symbols, raw counts) as a dataset, for checks such as
+    # the notebook's contamination report. Returned as transcriptome_dataset_id. Nothing is filtered with it.
+    keep_transcriptome: bool = True
     # cv and sd: computed on raw counts ("counts", the data service's CV filter) or on the models' input scale
     # ("model_input": log2 CPM, or VST when ml_input is "vst"; genes with median CPM >= center_min_cpm).
     # sd is always on the models' input scale (SD of raw counts just ranks by expression).
