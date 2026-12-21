@@ -101,7 +101,15 @@ class PipelineConfig(BaseModel):
     random_state: Optional[int] = 42
     factor_name: Optional[str] = "Factor Value[Spaceflight]" 
     factor_values: Optional[List[str]] = ["Ground Control", "Space Flight"] 
-    min_features: Optional[int] = 1000
+    # Genes the approaches are given. num_features: the panel size (default 1000); num_features_ml /
+    # num_features_crisp / num_features_tabpfn: each approach's own count (default num_features). The gene filter
+    # runs once with the largest of them, and each approach takes the top N of that one ranking, so a smaller
+    # set is always inside a larger one. 0 = no gene filter (every gene). DESeq2 isn't affected (deseq2_scope).
+    num_features: Optional[int] = Field(default=None, ge=0)
+    num_features_ml: Optional[int] = Field(default=None, ge=1)
+    num_features_crisp: Optional[int] = Field(default=None, ge=1)
+    num_features_tabpfn: Optional[int] = Field(default=None, ge=1)
+    min_features: Optional[int] = None   # old name of num_features, still accepted
     exclude_columns: Optional[List[str]] = None
     fi_methods: Optional[List[str]] = ["permutation", "recursive"] 
     # Significance of ML genes: label-permutation test on the held-out test samples
@@ -127,16 +135,16 @@ class PipelineConfig(BaseModel):
     # filter on pooled data picks those. center_by_study=True: genes are picked by their variability within
     # studies, and the ML models (and their feature importance) get log2 CPM centered within each study, so
     # they can only use within-study differences. DESeq2 and CRISP get the raw counts of the same genes.
-    # How the models' gene panel (min_features genes) is chosen. None = "within_study" if center_by_study, else
+    # How the models' gene panel (num_features genes) is chosen. None = "within_study" if center_by_study, else
     # "cv". cv: highest coefficient of variation of raw counts, pooled across studies (data service);
     # within_study: highest SD of log2 CPM within studies; mean: highest mean log2 CPM (no variance criterion);
     # dispersion: highest variance of log2 CPM relative to genes of similar mean; all_expressed: every gene with
-    # median CPM >= center_min_cpm (min_features ignored). All but cv use center_min_cpm as the expression cut.
+    # median CPM >= center_min_cpm (num_features ignored). All but cv use center_min_cpm as the expression cut.
     gene_filter: Optional[Literal["cv", "sd", "within_study", "mean", "dispersion", "all_expressed", "tda"]] = None
     # tda: topological gene selection (src/tda.py) on the models' input scale: top tda_prefilter_genes by MAD,
-    # 1 - Spearman distance, H0 persistent homology (= single linkage) cut at the radius leaving min_features
+    # 1 - Spearman distance, H0 persistent homology (= single linkage) cut at the radius leaving num_features
     # components, one medoid per component. tda_linkage "average"/"complete": cut that linkage's dendrogram
-    # into min_features clusters instead (one gene per co-expression module).
+    # into num_features clusters instead (one gene per co-expression module).
     tda_prefilter_genes: int = Field(default=5000, ge=10)
     tda_linkage: Literal["single", "average", "complete"] = "single"
     # Keep the whole biotype-filtered transcriptome (gene symbols, raw counts) as a dataset, for checks such as

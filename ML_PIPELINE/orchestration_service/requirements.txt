@@ -14,3 +14,4 @@ scikit-learn
 xgboost
 joblib
 pyarrow
+scipy

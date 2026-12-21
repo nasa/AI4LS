@@ -607,13 +607,29 @@ _deseq2_cache_lock = threading.Lock()
 _deseq2_key_locks: Dict[str, threading.Lock] = {}
 
 
+def _num_features(request: PipelineRequest) -> Dict[str, int]:
+    """Genes per approach: {"panel": the gene filter's size (largest), "ml", "crisp", "tabpfn"}.
+    num_features (old name min_features, default 1000) is the default for each approach; 0 = no filter."""
+    cfg = request.config
+    base = getattr(cfg, "num_features", None)
+    if base is None:
+        base = getattr(cfg, "min_features", None)
+    if base is None:
+        base = 1000
+    base = int(base)
+    if base == 0:
+        return {"panel": 0, "ml": 0, "crisp": 0, "tabpfn": 0}
+    n = {k: int(getattr(cfg, f"num_features_{k}", None) or base) for k in ("ml", "crisp", "tabpfn")}
+    return {"panel": max(n.values()), **n}
+
+
 def _gene_filter(request: PipelineRequest) -> str:
     gf = getattr(request.config, "gene_filter", None)
     if gf:
         return gf
     if getattr(request.config, "center_by_study", False):
         return "within_study"
-    return "cv" if (request.config.min_features or 0) > 0 else "none"
+    return "cv" if _num_features(request)["panel"] > 0 else "none"
 
 
 def _data_settings(request: PipelineRequest) -> dict:
@@ -632,7 +648,7 @@ def _data_settings(request: PipelineRequest) -> dict:
         "coding_only": coding_only,
         "keep_biotypes": sorted(getattr(cfg, "keep_biotypes", None) or ["protein_coding"]) if coding_only else None,
         "target_column": cfg.target_column,
-        "min_features": cfg.min_features or 0,
+        "min_features": _num_features(request)["panel"],     # key name kept so earlier cache entries stay valid
         **({"center_by_study": True, "center_min_cpm": float(cfg.center_min_cpm)}
            if getattr(cfg, "center_by_study", False) else {}),
         # only when it differs from what the older pipeline did, so earlier cache entries stay valid
@@ -866,7 +882,9 @@ _CRISP_KEY_EXCLUDE = {"enabled", "reuse", "timeout_minutes", "min_votes", "gene_
 
 def _crisp_cache_key(request: PipelineRequest, group_column: str, factor_values: List[str]) -> str:
     causal = request.config.causal
+    nf = _num_features(request)
     key = {"version": CRISP_CACHE_VERSION, **_data_settings(request), "group_column": group_column,
+           **({"crisp_features": nf["crisp"]} if nf["crisp"] != nf["panel"] else {}),
            "control": factor_values[0], "treatment": factor_values[1],
            # settings that don't change CRISP's output are left out of the key
            "crisp": causal.model_dump(exclude=_CRISP_KEY_EXCLUDE)
@@ -1236,7 +1254,7 @@ def _execute_pipeline(job: PipelineJob):
                     patterns=DOWNLOAD_PATTERNS,
                     factor_name=request.config.factor_name or 'Factor Value[Spaceflight]',
                     factor_values=request.config.factor_values or ['Ground Control', 'Space Flight'],
-                    min_features=request.config.min_features or 1000,
+                    min_features=_num_features(request)["panel"] or 1000,
                     cv_step=DOWNLOAD_CV_STEP
                 )
                 download_response = data_stub.DownloadMultipleDatasets(download_request)
@@ -1324,7 +1342,7 @@ def _execute_pipeline(job: PipelineJob):
                 model_scale = _log2_cpm(Xc)
             del Xc
         if gene_filter in ("cv", "sd", "tda") and _filter_on_model_scale(request):
-            n_genes = request.config.min_features or 1000
+            n_genes = _num_features(request)["panel"] or 1000
             L = model_scale.loc[:, expressed]
             tda_note = ""
             if gene_filter == "tda":
@@ -1351,7 +1369,7 @@ def _execute_pipeline(job: PipelineJob):
                                  f"{len(chosen):,} of {int(expressed.sum()):,} expressed genes "
                                  f"(median CPM >= {request.config.center_min_cpm:g})" + tda_note})
         elif gene_filter in ("mean", "dispersion", "all_expressed"):
-            n_genes = request.config.min_features or 1000
+            n_genes = _num_features(request)["panel"] or 1000
             what = {"mean": f"the {n_genes} most highly expressed genes",
                     "dispersion": f"the {n_genes} genes most variable for their mean expression",
                     "all_expressed": "every expressed gene"}[gene_filter]
@@ -1370,7 +1388,7 @@ def _execute_pipeline(job: PipelineJob):
                                  + (" — slow: every model and the significance test run on all of them"
                                     if gene_filter == "all_expressed" and info["genes_after"] > 5000 else "")})
         elif gene_filter == "within_study":
-            n_genes = request.config.min_features or 1000
+            n_genes = _num_features(request)["panel"] or 1000
             job.emit({"status": "filtering", "progress_percent": 25,
                       "message": f"Selecting the {n_genes} genes that vary most within studies..."})
             full = data_client.get_dataset(transformed_id)
@@ -1396,12 +1414,12 @@ def _execute_pipeline(job: PipelineJob):
         elif gene_filter == "sd":
             raise RuntimeError("gene_filter 'sd' needs the models' input scale")   # handled above
         elif gene_filter == "cv":
-            logger.info(f"Pipeline {pipeline_id}: Filtering to {request.config.min_features} features by CV...")
+            logger.info(f"Pipeline {pipeline_id}: Filtering to {_num_features(request)['panel']} features by CV...")
             job.emit({"status": "filtering", "message": "Filtering features by CV...", "progress_percent": 25})
 
             filter_response_dict = data_client.filter_by_cv(
                 dataset_id=transformed_id,
-                min_features=request.config.min_features,
+                min_features=_num_features(request)["panel"],
                 target_column=request.config.target_column
             )
             if not filter_response_dict['success']:
@@ -1413,6 +1431,17 @@ def _execute_pipeline(job: PipelineJob):
             job.emit({"status": "filtering",
                       "message": f"Filtered to {filter_response_dict['filtered_features']} features",
                       "progress_percent": 30})
+            nf = _num_features(request)
+            if len({nf["ml"], nf["crisp"], nf["tabpfn"]}) > 1:
+                # each approach takes the top N: order the panel by the same statistic (CV of raw counts)
+                pc = data_client.get_dataset(transformed_id)
+                pg = _gene_columns(pc, protected)
+                cv = (pc[pg].std(axis=0) / pc[pg].mean(axis=0).where(lambda m: m > 0)).fillna(0)
+                order = cv.sort_values(ascending=False).index.tolist()
+                transformed_id = data_client.upload_dataframe(
+                    pc[order + [c for c in pc.columns if c not in pg]], f"cvrank_{pipeline_id[:8]}")
+                dataset_chain.append(transformed_id)
+                del pc
 
         # The models' input on its own scale (log2 CPM / VST), for the panel's genes and samples
         ml_pre_id = None
@@ -1494,6 +1523,36 @@ def _execute_pipeline(job: PipelineJob):
                   "message": f"Training {n_algos} models ({cv_desc} on the training split): "
                              f"{', '.join(request.config.ensemble_algorithms)}...",
                   "progress_percent": 35})
+
+        # ── Each approach's genes: the top N of the panel's ranking (nested) ──
+        nf = _num_features(request)
+        approach_genes, tabpfn_dataset_id, crisp_dataset_id = None, ml_dataset_id, transformed_id
+        if nf["panel"] and len({nf["ml"], nf["crisp"], nf["tabpfn"]}) > 1:
+            panel_df = data_client.get_dataset(transformed_id)
+            ranked = _gene_columns(panel_df, protected)          # in rank order
+            approach_genes = {k: ranked[:nf[k]] for k in ("ml", "crisp", "tabpfn")}
+
+            def _subset(did, genes, tag):
+                d = data_client.get_dataset(did)
+                g_ = [x for x in _gene_columns(d, protected) if x in set(genes)]
+                other = [c for c in d.columns if c not in set(_gene_columns(d, protected))]
+                return data_client.upload_dataframe(d[g_ + other], f"{tag}_{pipeline_id[:8]}")
+
+            ml_full_id = ml_dataset_id
+            if nf["tabpfn"] < len(ranked):
+                tabpfn_dataset_id = _subset(ml_full_id, approach_genes["tabpfn"], "tabpfnin")
+            if nf["crisp"] < len(ranked):
+                crisp_dataset_id = _subset(transformed_id, approach_genes["crisp"], "crispin")
+            if nf["ml"] < len(ranked):
+                ml_dataset_id = _subset(ml_full_id, approach_genes["ml"], "mlin")
+            del panel_df
+            job.emit({"status": "training", "progress_percent": 34,
+                      "message": f"Genes per approach (top N of one ranking of {len(ranked):,}): "
+                                 f"ML {min(nf['ml'], len(ranked)):,}, CRISP {min(nf['crisp'], len(ranked)):,}, "
+                                 f"TabPFN {min(nf['tabpfn'], len(ranked)):,}"})
+        if getattr(request.config, "min_features", None) is not None and getattr(request.config, "num_features", None) is None:
+            job.emit({"status": "training", "progress_percent": 34,
+                      "message": "Note: 'min_features' is now called 'num_features' (read as num_features)"})
 
         ensemble_result = None
         for progress in ml_client.train_ensemble(
@@ -1691,7 +1750,7 @@ def _execute_pipeline(job: PipelineJob):
         causal_result = None
         if request.config.causal.enabled:
             try:
-                causal_result = _run_crisp_step(job, request, transformed_id, dataset_chain, study_datasets)
+                causal_result = _run_crisp_step(job, request, crisp_dataset_id, dataset_chain, study_datasets)
             except Exception as e:
                 logger.error(f"Error running CRISP: {e}", exc_info=True)
                 job.emit({"status": "causal", "message": f"CRISP error: {e}", "progress_percent": 95})
@@ -1701,7 +1760,7 @@ def _execute_pipeline(job: PipelineJob):
         tabpfn_result = None
         if request.config.tabpfn.enabled:
             try:
-                tabpfn_result = _run_tabpfn_step(job, request, ml_dataset_id, trans_list, study_labels,
+                tabpfn_result = _run_tabpfn_step(job, request, tabpfn_dataset_id, trans_list, study_labels,
                                                  dataset_chain, study_datasets, pipeline_id)
             except Exception as e:
                 logger.error(f"Error running TabPFN: {e}", exc_info=True)
@@ -1735,7 +1794,7 @@ def _execute_pipeline(job: PipelineJob):
                 "algorithms": request.config.ensemble_algorithms,
                 "target_column": request.config.target_column,
                 "test_size": request.config.test_size,
-                "min_features": request.config.min_features,
+                "num_features": _num_features(request),
                 "random_state": request.config.random_state,
                 "trans_list": request.config.trans_list,
                 "tune_hyperparameters": request.config.tune_hyperparameters,
@@ -1771,6 +1830,7 @@ def _execute_pipeline(job: PipelineJob):
             "loso_results": loso_results,
             "tabpfn_results": tabpfn_result or {},
             "panel_genes": panel_genes or [],
+            "approach_genes": approach_genes or {},          # empty = every approach got the whole panel
             "transcriptome_dataset_id": transcriptome_qc_id,
             "tda_info": tda_info,
             "deseq2_dataset_id": (deseq2_result or {}).get("dataset_id"),

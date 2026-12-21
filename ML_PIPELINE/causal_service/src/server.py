@@ -18,6 +18,9 @@ def serve():
     port = os.environ.get("CAUSAL_PORT", "50055")
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=4),
                          options=[("grpc.max_send_message_length", MAX_MESSAGE),
+                                  ("grpc.keepalive_permit_without_calls", 1),
+                                  ("grpc.http2.min_recv_ping_interval_without_data_ms", 30_000),
+                                  ("grpc.http2.max_ping_strikes", 0),
                                   ("grpc.max_receive_message_length", MAX_MESSAGE)])
     causal_service_pb2_grpc.add_CausalServiceServicer_to_server(CausalServiceImpl(), server)
     server.add_insecure_port(f"[::]:{port}")

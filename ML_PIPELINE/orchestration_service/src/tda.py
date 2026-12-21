@@ -6,7 +6,8 @@ Gene selection by topological data analysis (persistent homology), after test_td
 2. distance between genes: 1 - Spearman correlation across samples
 3. H0 persistent homology of the Vietoris-Rips filtration on those distances: the radius at which each
    connected component dies (merges into another). Takes epsilon so that `n_select` components remain.
-4. the components at epsilon; from each, its medoid (smallest summed distance to the others) is kept.
+4. the components at epsilon; from each, its medoid (smallest summed distance to the others) is kept, ranked
+   by component size, then persistence, so taking the first k genes gives the k largest components.
 
 H0 of a Rips filtration is exactly single-linkage clustering: the death radii are the merge heights of the
 single-linkage dendrogram (the edges of the minimum spanning tree). So steps 3-4 use scipy's single linkage
@@ -26,7 +27,7 @@ from typing import Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
-from scipy.cluster.hierarchy import cut_tree, linkage
+from scipy.cluster.hierarchy import linkage
 from scipy.spatial.distance import squareform
 from scipy.stats import rankdata
 
@@ -63,13 +64,35 @@ def tda_select(L: pd.DataFrame, n_select: int = 1000, n_prefilter: int = 5000,
     Z = linkage(cond, method="single")                 # H0 persistence: death radii = merge heights
     deaths = np.sort(Z[:, 2])
     eps = float(deaths[-n_select])                     # n_select components remain at this radius
-    # exactly n_select clusters (ties in death radius are broken by merge order, as cut_tree does)
-    labels = cut_tree(Z if linkage_method == "single" else linkage(cond, method=linkage_method),
-                      n_clusters=n_select).ravel()
-    chosen, sizes = [], []
-    for cid in np.unique(labels):
-        members = np.flatnonzero(labels == cid)
+    # Cut the tree into exactly n_select clusters (ties in radius broken by merge order) and rank them by size
+    # (genes they represent), then persistence (the radius at which they merge into another), so the first k
+    # genes represent the k largest co-expression components (nested for any k). Persistence alone would put
+    # genes that correlate with nothing first: they are far from everything, so they merge last.
+    Zc = Z if linkage_method == "single" else linkage(cond, method=linkage_method)
+    n = len(genes)
+    merged_at = np.full(2 * n - 1, np.inf)               # node -> radius at which it is merged into another
+    for j, (a, b, h, _) in enumerate(Zc):
+        merged_at[int(a)] = merged_at[int(b)] = j
+    cut = n - n_select                                    # merges below the cut are inside clusters
+    nodes = [v for v in range(n + cut) if merged_at[v] >= cut]
+    children = {n + j: (int(Zc[j, 0]), int(Zc[j, 1])) for j in range(cut)}
+
+    def leaves(v):
+        out, stack = [], [v]
+        while stack:
+            x = stack.pop()
+            if x < n:
+                out.append(x)
+            else:
+                stack.extend(children[x])
+        return np.array(out)
+
+    death = {v: float(Zc[int(merged_at[v]), 2]) for v in nodes}
+    chosen, sizes, persist = [], [], []
+    for v in sorted(nodes, key=lambda v: (-len(leaves(v)), -death[v])):
+        members = leaves(v)
         sizes.append(len(members))
+        persist.append(death[v])
         if len(members) == 1:
             chosen.append(genes[members[0]])
         else:
