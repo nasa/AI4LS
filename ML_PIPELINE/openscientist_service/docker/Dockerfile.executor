@@ -1,0 +1,42 @@
+# OpenScientist executor (runs the agent's analysis code, one container per job), pip edition.
+ARG BASE_IMAGE=openscientist-base:latest
+FROM ${BASE_IMAGE}
+
+ARG EXECUTOR_UID=1000
+ARG JOBS_GID=1001
+RUN groupadd --gid ${JOBS_GID} jobs \
+    && useradd --uid ${EXECUTOR_UID} --gid ${JOBS_GID} --create-home executor
+
+# Firewall tools for the egress allow-list
+RUN apt-get update && apt-get install -y --no-install-recommends nftables util-linux \
+    && rm -rf /var/lib/apt/lists/*
+COPY docker/agent-firewall-entrypoint.sh /agent-firewall-entrypoint.sh
+RUN chmod +x /agent-firewall-entrypoint.sh
+
+WORKDIR /app
+# Compilers and headers for packages the agent may build, plus Rust
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc g++ libhdf5-dev pkg-config rustc cargo libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+ENV CARGO_HOME=/usr/local/cargo \
+    CARGO_TARGET_DIR=/usr/local/cargo/target
+ENV PATH="$CARGO_HOME/bin:$PATH"
+COPY cargo-seed /tmp/cargo-seed
+RUN cargo build --manifest-path /tmp/cargo-seed/Cargo.toml \
+    && rm -rf /tmp/cargo-seed \
+    && chmod -R a+rwX $CARGO_HOME
+
+# The scientific stack (the "executor" extra), pinned and hash-checked
+COPY .pipreqs/requirements-executor.txt /tmp/requirements.txt
+RUN pip install --require-hashes -r /tmp/requirements.txt && rm /tmp/requirements.txt
+
+# Like the repo: the executor runs from copied packages, not an editable install
+COPY src/openscientist_executor /app/openscientist_executor
+COPY src/openscientist /app/openscientist
+
+USER executor
+ARG OPENSCIENTIST_COMMIT=unknown
+ARG BUILD_TIME=unknown
+ENV OPENSCIENTIST_COMMIT=${OPENSCIENTIST_COMMIT} \
+    OPENSCIENTIST_BUILD_TIME=${BUILD_TIME}
+ENTRYPOINT ["python", "-m", "openscientist_executor"]

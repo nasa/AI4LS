@@ -1,0 +1,26 @@
+# OpenScientist web app (and the one-shot migrate service), pip edition of the repo's Dockerfile.
+ARG BASE_IMAGE=openscientist-base:latest
+FROM ${BASE_IMAGE}
+ARG OPENSCIENTIST_COMMIT=unknown
+ARG BUILD_TIME=unknown
+
+WORKDIR /app
+COPY pyproject.toml README.md alembic.ini ./
+COPY src/ src/
+# Dependencies are already in the base image; this only registers the real package.
+RUN pip install --no-deps -e .
+
+# uid 1002 / gid 1001 must match LAUNCHER_WEB_UID / LAUNCHER_WEB_GID in the compose file
+RUN groupadd --gid 1001 jobs \
+    && useradd --uid 1002 --gid 1001 --create-home web \
+    && mkdir -p /app/jobs /app/.nicegui \
+    && chown -R web:jobs /app/jobs && chmod 2770 /app/jobs \
+    && chown web:jobs /app/.nicegui && chmod 0700 /app/.nicegui
+USER web
+
+EXPOSE 8080
+ENV PYTHONUNBUFFERED=1 \
+    OPENSCIENTIST_COMMIT=${OPENSCIENTIST_COMMIT} \
+    OPENSCIENTIST_BUILD_TIME=${BUILD_TIME} \
+    GOOGLE_APPLICATION_CREDENTIALS=/app/gcp-credentials.json
+CMD ["python", "-m", "openscientist.web_app", "--host", "0.0.0.0", "--port", "8080"]

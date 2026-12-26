@@ -1,0 +1,15 @@
+# OpenScientist launcher (the only holder of the Docker socket), pip edition.
+ARG BASE_IMAGE=openscientist-base:latest
+FROM ${BASE_IMAGE}
+ARG OPENSCIENTIST_COMMIT=unknown
+ARG BUILD_TIME=unknown
+
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src/ src/
+RUN pip install --no-deps -e . && mkdir -p /run/launcher
+
+ENV PYTHONUNBUFFERED=1 \
+    OPENSCIENTIST_COMMIT=${OPENSCIENTIST_COMMIT} \
+    OPENSCIENTIST_BUILD_TIME=${BUILD_TIME}
+CMD ["python", "-m", "openscientist_launcher"]

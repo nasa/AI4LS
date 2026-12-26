@@ -1,5 +1,11 @@
 # docker-compose.yml (in the parent MICRO directory)
 #version: '3.8'
+#
+
+include:
+  - path: openscientist_service/compose.openscientist.yml
+    project_directory: openscientist_service/openscientist
+    env_file: openscientist_service/openscientist/.env
 
 services:
 

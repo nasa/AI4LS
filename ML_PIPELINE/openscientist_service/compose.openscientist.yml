@@ -1,0 +1,226 @@
+# OpenScientist as part of the ML pipeline's compose project.
+#
+# Included from the pipeline's docker-compose.yml with:
+#
+#   include:
+#     - path: openscientist_service/compose.openscientist.yml
+#       project_directory: openscientist_service/openscientist
+#       env_file: openscientist_service/openscientist/.env
+#
+# so relative paths below resolve inside the OpenScientist checkout, and ${...} values come
+# from its .env (written once by ./setup_openscientist.sh), not from the pipeline's .env.
+#
+# Same services and settings as the repo's docker-compose.yml at commit ac43a2a, with:
+#   - pip-based Dockerfiles (openscientist_service/docker) instead of uv;
+#   - service names prefixed with openscientist- (the web keeps the name "openscientist",
+#     which is the address the orchestration pass-through uses);
+#   - its own network, openscientist-net, where the launcher also starts the per-job agent and
+#     executor containers; only the web joins the pipeline's network as well;
+#   - the existing stack's volumes reused by name, so the database (users, API keys, jobs) stays.
+#
+# The per-job images (agent, executor) are never started by compose: ./build_openscientist.sh
+# builds them and records their digests in .env, which the launcher checks.
+
+x-base-image-args: &base-image-args
+  BASE_IMAGE: ${OPENSCIENTIST_BASE_IMAGE:-openscientist-base:latest}
+
+services:
+  openscientist-postgres:
+    image: postgres:18@sha256:3a4264520e121176619f54ff867d12774bc81e95e7b84db58d63bccdb6144b81
+    restart: ${OPENSCIENTIST_RESTART_POLICY:-unless-stopped}
+    env_file:
+      - path: .env.db
+        required: true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-openscientist}
+      POSTGRES_DB: ${POSTGRES_DB:-openscientist}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    networks:
+      openscientist:
+        aliases: [postgres]          # the name OpenScientist's code and bootstrap use
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-openscientist} -d ${POSTGRES_DB:-openscientist}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+  # Creates or updates the database logins, as the superuser. Runs on every `up`.
+  openscientist-db-bootstrap:
+    image: postgres:18@sha256:3a4264520e121176619f54ff867d12774bc81e95e7b84db58d63bccdb6144b81
+    restart: "no"
+    depends_on:
+      openscientist-postgres:
+        condition: service_healthy
+    env_file:
+      - path: .env.db
+        required: true
+      - path: .env.owner
+        required: true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-openscientist}
+      POSTGRES_DB: ${POSTGRES_DB:-openscientist}
+      POSTGRES_WEB_PASSWORD: ${POSTGRES_WEB_PASSWORD:?run ./setup_openscientist.sh first}
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?run ./setup_openscientist.sh first}
+    volumes:
+      - ./docker/postgres/bootstrap.sql:/bootstrap.sql:ro
+    networks: [openscientist]
+    entrypoint:
+      - sh
+      - -c
+      - PGPASSWORD="$$POSTGRES_PASSWORD" exec psql -X -q -h postgres -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -f /bootstrap.sql
+
+  # Database migrations (Alembic), as openscientist_owner. Uses the web image.
+  openscientist-migrate:
+    image: ${OPENSCIENTIST_WEB_IMAGE:-openscientist-web:latest}
+    build:
+      context: .
+      dockerfile: ../docker/Dockerfile.web
+      args: *base-image-args
+    user: root
+    restart: "no"
+    depends_on:
+      openscientist-db-bootstrap:
+        condition: service_completed_successfully
+    env_file:
+      - path: .env.owner
+        required: true
+    environment:
+      OWNER_DATABASE_URL: postgresql+asyncpg://openscientist_owner@postgres:5432/${POSTGRES_DB:-openscientist}
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?run ./setup_openscientist.sh first}
+    networks: [openscientist]
+    command: ["alembic", "upgrade", "head"]
+
+  # The only holder of the Docker socket: starts the per-job agent and executor containers.
+  openscientist-launcher:
+    image: ${OPENSCIENTIST_LAUNCHER_IMAGE:-openscientist-launcher:latest}
+    build:
+      context: .
+      dockerfile: ../docker/Dockerfile.launcher
+      args: *base-image-args
+    restart: ${OPENSCIENTIST_RESTART_POLICY:-unless-stopped}
+    environment:
+      JOBS_ROOT: ${OPENSCIENTIST_HOST_PROJECT_DIR:?run ./build_openscientist.sh first}/jobs
+      AGENT_IMAGE: ${OPENSCIENTIST_AGENT_IMAGE:-openscientist-agent:latest}
+      EXECUTOR_IMAGE: ${OPENSCIENTIST_EXECUTOR_IMAGE:-openscientist-executor:latest}
+      AGENT_IMAGE_DIGESTS: ${AGENT_IMAGE_DIGESTS:?run ./build_openscientist.sh to build the job images}
+      EXECUTOR_IMAGE_DIGESTS: ${EXECUTOR_IMAGE_DIGESTS:?run ./build_openscientist.sh to build the job images}
+      LAUNCHER_BACKEND: docker
+      LAUNCHER_INSTANCE_ID: ${LAUNCHER_INSTANCE_ID:?run ./setup_openscientist.sh first}
+      # Job containers go on OpenScientist's own network, never on the pipeline's.
+      LAUNCHER_NETWORK: ${OPENSCIENTIST_AGENT_NETWORK:-openscientist-net}
+      LAUNCHER_AGENT_PLATFORM: ${OPENSCIENTIST_AGENT_PLATFORM:-}
+      PHENIX_HOST_PATH: ${PHENIX_HOST_PATH:-}
+      AGENT_MAX_MEMORY_MIB: ${LAUNCHER_AGENT_MAX_MEMORY_MIB:-16384}
+      AGENT_MAX_CPU: ${LAUNCHER_AGENT_MAX_CPU:-8}
+      AGENT_MAX_PIDS: ${LAUNCHER_AGENT_MAX_PIDS:-4096}
+      EXECUTOR_MAX_MEMORY_MIB: ${LAUNCHER_EXECUTOR_MAX_MEMORY_MIB:-8192}
+      EXECUTOR_MAX_CPU: ${LAUNCHER_EXECUTOR_MAX_CPU:-4}
+      EXECUTOR_MAX_PIDS: ${LAUNCHER_EXECUTOR_MAX_PIDS:-4096}
+      MAX_LIFETIME_SECONDS: ${LAUNCHER_MAX_LIFETIME_SECONDS:-86400}
+      MAX_EGRESS_ENTRIES: ${LAUNCHER_MAX_EGRESS_ENTRIES:-64}
+      JOBS_FREE_SPACE_RESERVE_MIB: ${LAUNCHER_JOBS_FREE_SPACE_RESERVE_MIB:-1024}
+      LAUNCHER_WEB_UID: "1002"       # must match the web user in Dockerfile.web
+      LAUNCHER_WEB_GID: "1001"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - type: bind
+        source: ${OPENSCIENTIST_HOST_PROJECT_DIR:?run ./build_openscientist.sh first}/jobs
+        target: ${OPENSCIENTIST_HOST_PROJECT_DIR}/jobs
+        read_only: true
+        bind:
+          create_host_path: false
+      - launcher_socket:/run/launcher
+    networks: [openscientist]
+    healthcheck:
+      test: ["CMD", "python", "-m", "openscientist_launcher.health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # The web app and REST API. The service name is its address on both networks.
+  openscientist:
+    image: ${OPENSCIENTIST_WEB_IMAGE:-openscientist-web:latest}
+    build:
+      context: .
+      dockerfile: ../docker/Dockerfile.web
+      args: *base-image-args
+    stdin_open: true
+    tty: true
+    depends_on:
+      openscientist-migrate:
+        condition: service_completed_successfully
+      openscientist-launcher:
+        condition: service_healthy
+    # Loopback only: reach the pages through an SSH tunnel, and the API through the
+    # orchestration service's /openscientist pass-through.
+    ports:
+      - "${OPENSCIENTIST_BIND_ADDRESS:-127.0.0.1}:${PORT:-8080}:8080"
+    restart: ${OPENSCIENTIST_RESTART_POLICY:-unless-stopped}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://openscientist_web:${POSTGRES_WEB_PASSWORD:?run ./setup_openscientist.sh first}@postgres:5432/${POSTGRES_DB:-openscientist}
+      ADMIN_DATABASE_URL: postgresql+asyncpg://openscientist_admin:${POSTGRES_ADMIN_PASSWORD:?run ./setup_openscientist.sh first}@postgres:5432/${POSTGRES_DB:-openscientist}
+      OPENSCIENTIST_BIND_ADDRESS: ${OPENSCIENTIST_BIND_ADDRESS:-127.0.0.1}
+      PHENIX_PATH: ${PHENIX_HOST_PATH:+/opt/phenix}
+      PHENIX_HOST_PATH: ${PHENIX_HOST_PATH:-}
+      GOOGLE_APPLICATION_CREDENTIALS: ${GCP_CREDENTIALS_FILE:+/app/gcp-credentials.json}
+      CODEX_AUTH_HOST_PATH: ${CODEX_AUTH_FILE:+/app/codex-auth.json}
+      OMP_AUTH_HOST_PATH: ${OMP_AUTH_DIR:+/app/omp-auth}
+      OPENSCIENTIST_EXECUTOR_IMAGE: ${OPENSCIENTIST_EXECUTOR_IMAGE:-openscientist-executor:latest}
+      OPENSCIENTIST_AGENT_IMAGE: ${OPENSCIENTIST_AGENT_IMAGE:-openscientist-agent:latest}
+      OPENSCIENTIST_EXECUTOR_MEMORY: ${OPENSCIENTIST_EXECUTOR_MEMORY:-2g}
+      OPENSCIENTIST_EXECUTOR_CPU: ${OPENSCIENTIST_EXECUTOR_CPU:-0.5}
+      OPENSCIENTIST_AGENT_MEMORY: ${OPENSCIENTIST_AGENT_MEMORY:-8g}
+      OPENSCIENTIST_AGENT_CPU: ${OPENSCIENTIST_AGENT_CPU:-2.0}
+      OPENSCIENTIST_AGENT_PLATFORM: ${OPENSCIENTIST_AGENT_PLATFORM:-}
+      OPENSCIENTIST_HOST_PROJECT_DIR: ${OPENSCIENTIST_HOST_PROJECT_DIR:?run ./build_openscientist.sh first}
+      PYTHONDONTWRITEBYTECODE: ${OPENSCIENTIST_DEV_MODE:+1}
+    volumes:
+      - ./jobs:/app/jobs
+      - ./data:/app/data
+      - ${GCP_CREDENTIALS_FILE:-/dev/null}:/app/gcp-credentials.json:ro
+      - ${CODEX_AUTH_FILE:-/dev/null}:/app/codex-auth.json
+      - ${OMP_AUTH_DIR:-/dev/null}:/app/omp-auth
+      - ${PHENIX_HOST_PATH:-/dev/null}:/opt/phenix:ro
+      - ./skills:/app/skills:ro
+      - launcher_socket:/run/launcher
+    networks:
+      openscientist: {}
+      pipeline:
+        aliases: [openscientist]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    labels:
+      - "openscientist.mode=${OPENSCIENTIST_DEV_MODE:-production}"
+
+networks:
+  openscientist:
+    name: openscientist-net
+  # The pipeline's network, made by the pipeline's own compose file. External here because an
+  # included file may not redefine a network of the file that includes it.
+  pipeline:
+    name: ${OPENSCIENTIST_PIPELINE_NETWORK:-ml_pipeline_ml-pipeline-network}
+    external: true
+
+volumes:
+  # The volumes of the stack started by `uv run openscientist` (project "openscientist"), reused
+  # so the database is kept. build_openscientist.sh creates them on a fresh machine.
+  postgres_data:
+    name: ${OPENSCIENTIST_DB_VOLUME:-openscientist_postgres_data}
+    external: true
+  launcher_socket:
+    name: ${OPENSCIENTIST_SOCKET_VOLUME:-openscientist_launcher_socket}
+    external: true
