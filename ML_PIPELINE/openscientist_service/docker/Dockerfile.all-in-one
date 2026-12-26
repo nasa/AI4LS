@@ -1,0 +1,34 @@
+# OpenScientist in one container: web, launcher and PostgreSQL 18, started by
+# openscientist-all-in-one.sh, which also runs the database bootstrap and migrations.
+# Built on the web image (which already holds the launcher code too). The per-job agent and
+# executor images stay separate: the launcher starts them as their own containers.
+#
+# Build context: the OpenScientist checkout (build_openscientist.sh stages the entry point as
+# .pipreqs/openscientist-all-in-one.sh).
+ARG WEB_IMAGE=openscientist-web:latest
+FROM ${WEB_IMAGE}
+USER root
+
+# postgres user with the stock image's uid/gid 999, so an existing data volume keeps its owner
+RUN groupadd -r -g 999 postgres && useradd -r -u 999 -g postgres -d /var/lib/postgresql -s /bin/bash postgres
+
+# PostgreSQL 18 from the PostgreSQL project's apt repository, without the Debian default cluster;
+# the en_US.UTF-8 locale, which databases made by the stock image use
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates gnupg locales postgresql-common \
+    && sed -ri 's/#?(create_main_cluster) .*$/\1 = false/' /etc/postgresql-common/createcluster.conf \
+    && localedef -i en_US -c -f UTF-8 -A /usr/share/locale/locale.alias en_US.UTF-8 \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+    && . /etc/os-release \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+         > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update && apt-get install -y --no-install-recommends postgresql-18 postgresql-client-18 \
+    && rm -rf /var/lib/apt/lists/*
+ENV LANG=en_US.UTF-8 PATH="/usr/lib/postgresql/18/bin:${PATH}" PGDATA=/var/lib/postgresql/18/docker
+
+COPY docker/postgres/bootstrap.sql /app/docker/postgres/bootstrap.sql
+COPY .pipreqs/openscientist-all-in-one.sh /usr/local/bin/openscientist-all-in-one
+RUN chmod 0755 /usr/local/bin/openscientist-all-in-one
+
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/openscientist-all-in-one"]

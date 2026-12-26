@@ -1,20 +1,31 @@
 # Self-hosted OpenScientist for the ML pipeline
 
 OpenScientist ([github.com/openscientist-io/openscientist](https://github.com/openscientist-io/openscientist),
-Apache-2.0, pinned to commit `ac43a2a`) runs as part of the pipeline's own `docker compose` project, built with
-pip. Nothing needs uv, on the host or in the images.
+Apache-2.0, pinned to commit `ac43a2a`) runs as **one container**, the `openscientist` service of the pipeline's own
+`docker compose` project, built with pip. Nothing needs uv, on the host or in the images.
 
 ```
 Colab notebook ──HTTP──> orchestration :8000 /openscientist/api/v1/...   (pass-through, API only)
                               │ ml-pipeline-network
-                              └──> openscientist:8080  (web + API)
-                                        │ openscientist-net
-                                        ├── openscientist-postgres
-                                        └── openscientist-launcher ──> per-job agent + executor containers
+                              └──> openscientist (one container)
+                                     ├─ web app + API :8080        (user web, uid 1002)
+                                     ├─ launcher                   (root; holds the Docker socket)
+                                     └─ PostgreSQL 18 on 127.0.0.1 (user postgres)
+                                          │ openscientist-net
+                                          └──> per-job agent + executor containers (started by the launcher)
 ```
 
-The web is published only on the server's loopback address (pages through an SSH tunnel). Job containers run on
-`openscientist-net` and never on the pipeline's network.
+The container's start script (`docker/openscientist-all-in-one.sh`) does what five services used to: starts
+PostgreSQL, applies `bootstrap.sql` (logins), runs the migrations, starts the launcher and then the web. If any of
+them stops, it stops the rest and the container exits, so Docker restarts all of it. The web and launcher processes
+don't get the database superuser's or owner's password.
+
+**Trade-off:** OpenScientist normally keeps the Docker socket (root on this machine) in a container of its own. Here
+it is mounted into the same container as the web app. The web process runs as uid 1002 and can't use the socket,
+but a flaw that gave an attacker root inside the container would now reach the socket too. The web is published on
+loopback only, and the API is reachable from outside only through the orchestration's pass-through, with an API key.
+
+The per-job agent and executor containers stay separate: they are the sandbox the agent's code runs in.
 
 ## What's here
 
@@ -23,11 +34,11 @@ The web is published only on the server's loopback address (pages through an SSH
 | `pip/requirements.txt` | Every dependency of the web, launcher and agent images, pinned with hashes: OpenScientist's `uv.lock` exported with `uv export --locked --no-dev --no-emit-project` |
 | `pip/requirements-executor.txt` | The same plus the `executor` extra (scipy, scikit-learn, statsmodels, scanpy, pydeseq2, ...) |
 | `docker/Dockerfile.base` `.web` `.launcher` `.executor` `.agent` | The repo's five Dockerfiles, with `uv export … && uv pip install` replaced by `pip install --require-hashes -r …` |
-| `compose.openscientist.yml` | The repo's `docker-compose.yml` as services of the pipeline's project (`openscientist-postgres`, `-db-bootstrap`, `-migrate`, `-launcher`, and the web `openscientist`) |
+| `docker/Dockerfile.all-in-one`, `docker/openscientist-all-in-one.sh` | The single container: the web image plus PostgreSQL 18, and its start script |
+| `compose.openscientist.yml` | The one `openscientist` service, included in the pipeline's `docker-compose.yml` |
 | `setup_openscientist.sh` | One-time: clones the pinned commit, builds the base image and runs OpenScientist's setup wizard inside it, writing `.env`, `.env.db` and `.env.owner` |
-| `build_openscientist.sh` | Builds all images, records the job-image digests the launcher checks, prepares the jobs directory and starts the services: what `uv run openscientist` did |
+| `build_openscientist.sh` | Builds all images, records the job-image digests the launcher checks, prepares the jobs directory, backs up the database and stops the earlier OpenScientist containers if they're running, then starts the single container |
 | `make_api_key.sh` | Creates an API key without a browser (dev mode) |
-| `stop_openscientist.sh` | Stops the old stand-alone stack, for the move described below |
 
 How the repo's build maps onto this:
 
@@ -47,33 +58,23 @@ How the repo's build maps onto this:
   database.
 - A model server, e.g. Ollama on `172.17.0.1:11434` with `OLLAMA_KEEP_ALIVE=-1`.
 
-## Moving from the stand-alone stack (`start_openscientist.sh`)
+## Moving from the five-container setup
 
 Your configuration (`openscientist/.env*`) and the database volume (users, API keys, jobs) are kept.
 
 ```bash
 cd ~/MLPIPE/AI4LS/ML_PIPELINE/openscientist_service
-./stop_openscientist.sh                          # stops the old project "openscientist"; volumes stay
-docker volume ls | grep openscientist            # expect openscientist_postgres_data and openscientist_launcher_socket
-```
-
-Add this at the top level of the pipeline's `docker-compose.yml` (next to `services:`):
-
-```yaml
-include:
-  - path: openscientist_service/compose.openscientist.yml
-    project_directory: openscientist_service/openscientist
-    env_file: openscientist_service/openscientist/.env
-```
-
-Then:
-
-```bash
 ./build_openscientist.sh
 ```
 
-If your volumes have other names, set `OPENSCIENTIST_DB_VOLUME` and `OPENSCIENTIST_SOCKET_VOLUME` in
-`openscientist/.env` first.
+Before it starts the new container, the script dumps the database to `db-backup-<time>.sql` (readable by you only),
+then stops and removes the old `openscientist-postgres`, `-launcher`, `-migrate` and `-db-bootstrap` containers (two
+PostgreSQL servers must never open the same data). Afterwards `docker compose ps` shows one `openscientist`
+container. The `openscientist_launcher_socket` volume is no longer used; remove it with
+`docker volume rm openscientist_launcher_socket` once everything works.
+
+If the new container won't start, restore the earlier setup with the previous `compose.openscientist.yml` and the
+backup: `cat db-backup-….sql | docker compose exec -T openscientist-postgres psql -U openscientist -d postgres`.
 
 ## Fresh install
 
@@ -91,7 +92,7 @@ From the pipeline folder, OpenScientist is just more services:
 
 ```bash
 docker compose ps | grep openscientist
-docker compose logs -f openscientist openscientist-launcher
+docker compose logs -f openscientist
 docker compose restart openscientist
 docker compose up -d          # starts it with the rest of the pipeline
 ```
@@ -105,5 +106,6 @@ script too after anything removes the job images (e.g. `docker system prune`): t
 
 - **`required variable … is missing a value: run ./build_openscientist.sh first`**: the pipeline's compose file
   can't be read until that script has recorded the paths and digests in `openscientist/.env`.
-- **Launcher unhealthy:** `docker inspect $(docker compose ps -q openscientist-launcher) --format '{{range .State.Health.Log}}{{.Output}}{{end}}'`.
+- **Container unhealthy:** `docker inspect $(docker compose ps -q openscientist) --format '{{range .State.Health.Log}}{{.Output}}{{end}}'` (the check covers both the web and the launcher).
+- **Start-up stops:** `docker compose logs --tail 80 openscientist`; lines starting `[all-in-one]` say which step failed.
 - **Notebook gets 502 from the pass-through:** `docker compose exec orchestration_service python -c "import urllib.request; print(urllib.request.urlopen('http://openscientist:8080/health').status)"` should print `200`.

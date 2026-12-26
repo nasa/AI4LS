@@ -131,6 +131,8 @@ settings = get_settings()
 # Pass-through to a self-hosted OpenScientist on the Docker network (src/openscientist_proxy.py)
 from src.openscientist_proxy import router as openscientist_router
 app.include_router(openscientist_router)
+from src.experiments_api import router as experiments_router   # formerly experiment_service
+app.include_router(experiments_router)
 
 app.add_middleware(
     CORSMiddleware,

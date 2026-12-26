@@ -9,7 +9,7 @@
 #   2. build the base, executor and agent images
 #   3. record the executor and agent image digests in .env (the launcher runs only these)
 #   4. give the jobs directory to the jobs group (gid 1001)
-#   5. build the web and launcher images and start them with the pipeline's docker compose
+#   5. build the single OpenScientist image (web + launcher + PostgreSQL) and start it
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -47,8 +47,7 @@ fi
 docker network inspect "$NET" >/dev/null 2>&1 || {
   echo "The pipeline network $NET does not exist yet: start the pipeline once (docker compose up -d) and re-run." >&2; exit 1; }
 DB_VOLUME="$(get_env OPENSCIENTIST_DB_VOLUME)";         DB_VOLUME="${DB_VOLUME:-openscientist_postgres_data}"
-SOCKET_VOLUME="$(get_env OPENSCIENTIST_SOCKET_VOLUME)"; SOCKET_VOLUME="${SOCKET_VOLUME:-openscientist_launcher_socket}"
-for v in "$DB_VOLUME" "$SOCKET_VOLUME"; do
+for v in "$DB_VOLUME"; do
   docker volume inspect "$v" >/dev/null 2>&1 || { docker volume create "$v" >/dev/null; echo "Created volume $v"; }
 done
 
@@ -57,7 +56,8 @@ done
 # classic builder too (no BuildKit / buildx needed).
 stage_requirements() {
   mkdir -p "$OS_DIR/.pipreqs"
-  cp "$HERE/pip/requirements.txt" "$HERE/pip/requirements-executor.txt" "$OS_DIR/.pipreqs/"
+  cp "$HERE/pip/requirements.txt" "$HERE/pip/requirements-executor.txt" \
+     "$HERE/docker/openscientist-all-in-one.sh" "$OS_DIR/.pipreqs/"
   grep -qxF '.pipreqs/' "$OS_DIR/.git/info/exclude" 2>/dev/null || echo '.pipreqs/' >> "$OS_DIR/.git/info/exclude"
 }
 stage_requirements
@@ -65,6 +65,8 @@ build() { docker build -f "$HERE/docker/$1" "${ARGS[@]}" -t "$2" "$OS_DIR"; }
 echo "== base image";     build Dockerfile.base     "$BASE_IMAGE"
 echo "== executor image"; build Dockerfile.executor "$EXECUTOR_IMAGE"
 echo "== agent image";    build Dockerfile.agent    "$AGENT_IMAGE"
+WEB_IMAGE="$(get_env OPENSCIENTIST_WEB_IMAGE)"; WEB_IMAGE="${WEB_IMAGE:-openscientist-web:latest}"
+echo "== web image";      build Dockerfile.web      "$WEB_IMAGE"     # the all-in-one image builds on it
 
 # 3. Digests the launcher accepts
 set_env EXECUTOR_IMAGE_DIGESTS "$(docker image inspect --format '{{.Id}}' "$EXECUTOR_IMAGE")"
@@ -80,23 +82,46 @@ docker run --rm --user root -v "$OS_DIR/jobs:/jobs" "$BASE_IMAGE" sh -c '
        -o -exec chgrp 1001 {} + -exec chmod g+rwX {} + \) -printf . > /tmp/changed &&
   echo "Gave $(wc -c < /tmp/changed) entries of the jobs tree to the jobs group."'
 
-# 5. Web and launcher, through the pipeline's compose project
+# 5. The single OpenScientist container, through the pipeline's compose project
 cd "$PIPELINE"
-docker compose build --build-arg "OPENSCIENTIST_COMMIT=$COMMIT" --build-arg "BUILD_TIME=$BUILD_TIME" \
-  openscientist openscientist-migrate openscientist-launcher
+docker compose build openscientist
+
+# The earlier multi-container setup must be stopped before the new container opens the same
+# database files: two PostgreSQL servers on one data directory would corrupt it.
+old_ids() {
+  for svc in openscientist-postgres openscientist-launcher openscientist-migrate openscientist-db-bootstrap; do
+    docker ps -aq --filter "label=com.docker.compose.service=$svc"
+  done
+  # the old stand-alone stack (compose project "openscientist")
+  docker ps -aq --filter "label=com.docker.compose.project=openscientist"
+}
+OLD="$(old_ids | sort -u | tr '\n' ' ')"
 if [ "${1:-}" != "--no-up" ]; then
-  # --force-recreate on the launcher, so it reads the digests just recorded
-  docker compose up -d --force-recreate openscientist-launcher
-  docker compose up -d openscientist
-  echo "Waiting for OpenScientist to become healthy ..."
-  PORT="$(get_env PORT)"; PORT="${PORT:-8080}"
-  for _ in $(seq 1 60); do
-    if curl -fs "http://127.0.0.1:$PORT/health" >/dev/null; then
-      echo "OpenScientist is up (http://127.0.0.1:$PORT on this machine; the notebook uses the orchestration's /openscientist)."
+  if [ -n "${OLD// /}" ]; then
+    PG_OLD="$(docker ps -q --filter label=com.docker.compose.service=openscientist-postgres; \
+              docker ps -q --filter label=com.docker.compose.project=openscientist --filter label=com.docker.compose.service=postgres)"
+    PG_OLD="$(echo "$PG_OLD" | head -1)"
+    if [ -n "$PG_OLD" ]; then
+      BACKUP="$HERE/db-backup-$(date +%Y%m%d-%H%M%S).sql"
+      echo "Backing up the database to $BACKUP ..."
+      docker exec "$PG_OLD" sh -c 'pg_dumpall -U "${POSTGRES_USER:-openscientist}"' > "$BACKUP"
+      chmod 600 "$BACKUP"
+    fi
+    echo "Stopping the earlier OpenScientist containers ..."
+    docker stop -t 60 $OLD >/dev/null
+    docker rm $OLD >/dev/null
+  fi
+  # the old web container (same service name "openscientist", previous image) is replaced here
+  docker compose up -d --force-recreate openscientist
+  echo "Waiting for OpenScientist to become healthy (database, migrations, launcher, web) ..."
+  for _ in $(seq 1 72); do
+    state="$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q openscientist)" 2>/dev/null || true)"
+    if [ "$state" = healthy ]; then
+      echo "OpenScientist is up and healthy (one container; job containers start per job)."
       exit 0
     fi
     sleep 5
   done
-  echo "Not healthy after 5 minutes: docker compose logs openscientist openscientist-launcher" >&2
+  echo "Not healthy after 6 minutes: docker compose logs --tail 80 openscientist" >&2
   exit 1
 fi

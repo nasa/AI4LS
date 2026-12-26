@@ -36,24 +36,6 @@ services:
     mem_limit: 12g                                # adjust to the machine
     restart: unless-stopped
   
-  experiment_service:
-    build:
-      context: ./experiment_service
-      dockerfile: Dockerfile
-    container_name: ml-pipeline-experiment
-    ports:
-      - "50055:50055"
-    volumes:
-      - ./experiments:/app/experiments  # Persistent storage for experiments
-    networks:
-      - ml-pipeline-network
-    restart: unless-stopped
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
   bioinformatics_service:
     build:
       context: ./bioinformatics_service
@@ -139,6 +121,9 @@ services:
       - ML_SERVICE_URL=ml_service:50052
       - CORS_ORIGINS=["http://localhost:3000","http://localhost:8000"]
       - PIPELINE_WORKERS=10
+      - EXPERIMENT_STORE_PATH=/app/experiments       # experiment records (formerly experiment_service)
+    volumes:
+      - ./experiments:/app/experiments
     logging:
       driver: "json-file"
       options:

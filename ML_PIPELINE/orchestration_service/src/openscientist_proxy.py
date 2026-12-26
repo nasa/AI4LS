@@ -58,9 +58,38 @@ async def openscientist_api(path: str, request: Request):
     try:
         status, content, rh = await asyncio.get_running_loop().run_in_executor(None, call)
     except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
+        reason = getattr(e, "reason", e)
+        if body and isinstance(reason, (ConnectionResetError, BrokenPipeError, http.client.RemoteDisconnected)):
+            # OpenScientist answers a rejected key before reading an upload and then closes the
+            # connection, so the client sees a reset instead of the 401. Ask again without a body
+            # to get its real answer.
+            probe = urllib.request.Request(f"{base}/api/v1/jobs?limit=1", method="GET",
+                                           headers={k: v for k, v in headers.items() if k.lower() == "authorization"})
+
+            def check():
+                try:
+                    with urllib.request.urlopen(probe, timeout=15) as r:
+                        return r.status, b"", {}
+                except urllib.error.HTTPError as he:
+                    return he.code, he.read(), {k.lower(): v for k, v in he.headers.items()}
+            try:
+                pstatus, pcontent, prh = await asyncio.get_running_loop().run_in_executor(None, check)
+            except (urllib.error.URLError, OSError, http.client.HTTPException):
+                pstatus = None
+            if pstatus in (401, 403):
+                logger.warning(f"OpenScientist pass-through: {request.method} /api/v1/{path}: "
+                               f"connection reset; the API key was rejected ({pstatus})")
+                return Response(content=pcontent, status_code=pstatus, media_type=prh.get("content-type"))
+            logger.warning(f"OpenScientist pass-through: {request.method} /api/v1/{path}: connection reset "
+                           f"during the upload ({e}); OpenScientist answers GET with {pstatus}")
+            return JSONResponse({"detail": f"OpenScientist closed the connection during the upload ({e}). It is "
+                                           f"reachable (a check answered {pstatus}), so look at its log: "
+                                           f"docker logs --tail 40 openscientist-openscientist-1"},
+                                status_code=502)
         logger.warning(f"OpenScientist pass-through: {request.method} /api/v1/{path}: unreachable ({e})")
-        return JSONResponse({"detail": f"OpenScientist is not reachable at {base} ({e}). Is it running and "
-                                       f"attached to ml-pipeline-network? See openscientist_service/README.md"},
+        return JSONResponse({"detail": f"OpenScientist is not reachable from the orchestration service at {base} "
+                                       f"(Docker-internal address; {e}). Is it running and attached to the "
+                                       f"pipeline's network? See openscientist_service/README.md"},
                             status_code=502)
     logger.info(f"OpenScientist pass-through: {request.method} /api/v1/{path} -> {status}")
     return Response(content=content, status_code=status,
