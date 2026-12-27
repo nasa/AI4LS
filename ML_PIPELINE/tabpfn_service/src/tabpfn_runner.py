@@ -10,9 +10,14 @@ Steps
      optionally with the label-permutation significance test the ML ensemble uses.
   4. Optionally leave-one-study-out: refit on all studies but one, predict that one.
 
-TabPFN's weights download on first use and need a Prior Labs API key (TABPFN_TOKEN, after accepting the
-model license at https://ux.priorlabs.ai) plus a Hugging Face read token (HF_TOKEN, after accepting the
-terms on the model's Hugging Face page). They are cached in TABPFN_MODEL_CACHE_DIR.
+TabPFN runs here, in this container: no data leaves it and there is no usage quota. Only the first
+download of the weights needs a Prior Labs token (TABPFN_TOKEN, license accepted at https://ux.priorlabs.ai)
+plus a Hugging Face read token (HF_TOKEN); the tabpfn package contacts those sites only while the weight
+file is missing from TABPFN_MODEL_CACHE_DIR.
+
+Device: TABPFN_DEVICE = auto (GPU if visible, default) | cuda | cpu. The GPU is shared with Ollama, so a
+run that runs out of GPU memory, or hits another CUDA error, is repeated on the CPU (noted in the result),
+and the GPU memory TabPFN used is handed back after every run.
 """
 from __future__ import annotations
 
@@ -36,14 +41,56 @@ logger = logging.getLogger(__name__)
 VERSIONS = ("v3.5", "v3.5-fast", "v3", "v2.6", "v2.5", "v2")
 
 
-def make_tabpfn(model_version: str = "v3.5", n_estimators: int = 0, random_state: int = 0):
-    """A TabPFN classifier for the requested checkpoint, on CPU unless a GPU is visible."""
+def default_device() -> str:
+    """cuda when asked for or (auto) when a GPU is visible, else cpu."""
+    want = os.environ.get("TABPFN_DEVICE", "auto").strip().lower() or "auto"
+    if want not in ("auto", "cuda", "cpu"):
+        raise ValueError("TABPFN_DEVICE must be auto, cuda or cpu")
+    if want == "cpu":
+        return "cpu"
+    import torch
+    if torch.cuda.is_available():
+        return "cuda"
+    if want == "cuda":
+        raise RuntimeError("TABPFN_DEVICE=cuda but no GPU is visible in the container")
+    return "cpu"
+
+
+def release_gpu_memory():
+    """Give cached GPU memory back, so Ollama (sharing the GPU) can use it."""
+    try:
+        import gc
+        import torch
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:                                   # noqa: BLE001
+        pass
+
+
+def _is_gpu_failure(e: BaseException) -> bool:
+    """GPU out of memory, or a CUDA error the GPU can't recover from in this run (e.g. on a virtual
+    GPU, "CUDA driver error: operation not supported")."""
+    try:
+        import torch
+        if isinstance(e, torch.cuda.OutOfMemoryError):
+            return True
+    except Exception:                                   # noqa: BLE001
+        pass
+    msg = str(e).lower()
+    return ("out of memory" in msg and ("cuda" in msg or "gpu" in msg)) or "cuda" in msg or "cublas" in msg \
+        or "cudnn" in msg
+
+
+def make_tabpfn(model_version: str = "v3.5", n_estimators: int = 0, random_state: int = 0,
+                device: Optional[str] = None):
+    """A TabPFN classifier for the requested checkpoint, on the given device (default: default_device())."""
     from tabpfn import TabPFNClassifier
     from tabpfn.constants import ModelVersion
     version = {m.value: m for m in ModelVersion}.get(model_version)
     if version is None:
         raise ValueError(f"model_version must be one of {[m.value for m in ModelVersion]}")
-    kwargs = {"random_state": random_state}
+    kwargs = {"random_state": random_state, "device": device or default_device()}
     if n_estimators:
         kwargs["n_estimators"] = int(n_estimators)
     return TabPFNClassifier.create_default_for_version(version, **kwargs)
@@ -70,12 +117,34 @@ def _metrics(model, X, y) -> Dict[str, float]:
     return out
 
 
-def run_tabpfn(df: pd.DataFrame, target_column: str, test_size: float = 0.2, random_state: int = 42,
-               log_transform: bool = True, model_version: str = "v3.5", n_estimators: int = 0,
-               importance_repeats: int = 5, n_permutations: int = 0, alpha: float = 0.05,
-               scoring: str = "brier", sample_groups: Optional[Dict[str, str]] = None, loso: bool = True,
-               make_model: Optional[Callable] = None) -> Dict:
-    """Returns a plain dict (see TabPFNResponse). make_model() -> estimator; defaults to TabPFN."""
+def run_tabpfn(df: pd.DataFrame, target_column: str, **kwargs) -> Dict:
+    """Returns a plain dict (see TabPFNResponse). Runs on the GPU when there is one; if the GPU runs out
+    of memory (it is shared with Ollama), the whole run is repeated on the CPU."""
+    device = None if kwargs.get("make_model") else default_device()
+    try:
+        out = _run_tabpfn(df, target_column, device=device, **kwargs)
+        if device:
+            out["notes"].append(f"Device: {device}")
+        return out
+    except Exception as e:                                  # noqa: BLE001
+        if device != "cuda" or not _is_gpu_failure(e):
+            raise
+        oom = "out of memory" in str(e).lower()
+        why = "the GPU ran out of memory; it is shared with Ollama" if oom else f"GPU error: {e}"
+        logger.warning(f"{why}; repeating the run on the CPU")
+        release_gpu_memory()
+        out = _run_tabpfn(df, target_column, device="cpu", **kwargs)
+        out["notes"].append(f"Device: cpu ({why})")
+        return out
+    finally:
+        release_gpu_memory()
+
+
+def _run_tabpfn(df: pd.DataFrame, target_column: str, test_size: float = 0.2, random_state: int = 42,
+                log_transform: bool = True, model_version: str = "v3.5", n_estimators: int = 0,
+                importance_repeats: int = 5, n_permutations: int = 0, alpha: float = 0.05,
+                scoring: str = "brier", sample_groups: Optional[Dict[str, str]] = None, loso: bool = True,
+                make_model: Optional[Callable] = None, device: Optional[str] = None) -> Dict:
     t0 = time.time()
     notes = []
     if target_column not in df.columns:
@@ -93,10 +162,11 @@ def run_tabpfn(df: pd.DataFrame, target_column: str, test_size: float = 0.2, ran
 
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=test_size, random_state=random_state,
                                                         stratify=y)
-    factory = make_model or (lambda: make_tabpfn(model_version, n_estimators, random_state))
+    factory = make_model or (lambda: make_tabpfn(model_version, n_estimators, random_state, device))
     steps = [("log", FunctionTransformer(np.log1p, feature_names_out="one-to-one"))] if log_transform else []
     model = Pipeline(steps + [("model", factory())])
-    logger.info(f"TabPFN {model_version}: {len(X_train)} training, {len(X_test)} test samples, {len(genes)} genes")
+    logger.info(f"TabPFN {model_version} on {device or 'custom model'}: {len(X_train)} training, "
+                f"{len(X_test)} test samples, {len(genes)} genes")
     model.fit(X_train, y_train)
     metrics = _metrics(model, X_test, y_test)
     logger.info(f"Test metrics: {metrics} ({time.time() - t0:.0f} s)")

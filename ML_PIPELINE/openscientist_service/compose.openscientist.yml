@@ -38,7 +38,6 @@ services:
       - "${OPENSCIENTIST_BIND_ADDRESS:-127.0.0.1}:${PORT:-8080}:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
-      - "postgres:127.0.0.1"             # the old database host name now means this container
     env_file:
       - path: .env
         required: true
@@ -47,13 +46,14 @@ services:
       - path: .env.owner
         required: true
     environment:
-      # --- database (all on 127.0.0.1 inside the container)
+      # --- database. Reached as openscientist-db, a name that exists only on openscientist-net: the
+      #     per-job agent containers get their own logins derived from DATABASE_URL and connect there too.
       POSTGRES_USER: ${POSTGRES_USER:-openscientist}
       POSTGRES_DB: ${POSTGRES_DB:-openscientist}
       POSTGRES_WEB_PASSWORD: ${POSTGRES_WEB_PASSWORD:?run ./setup_openscientist.sh first}
       POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?run ./setup_openscientist.sh first}
-      DATABASE_URL: postgresql+asyncpg://openscientist_web:${POSTGRES_WEB_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB:-openscientist}
-      ADMIN_DATABASE_URL: postgresql+asyncpg://openscientist_admin:${POSTGRES_ADMIN_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB:-openscientist}
+      DATABASE_URL: postgresql+asyncpg://openscientist_web:${POSTGRES_WEB_PASSWORD}@openscientist-db:5432/${POSTGRES_DB:-openscientist}
+      ADMIN_DATABASE_URL: postgresql+asyncpg://openscientist_admin:${POSTGRES_ADMIN_PASSWORD}@openscientist-db:5432/${POSTGRES_DB:-openscientist}
       # --- launcher
       JOBS_ROOT: ${OPENSCIENTIST_HOST_PROJECT_DIR:?run ./build_openscientist.sh first}/jobs
       AGENT_IMAGE: ${OPENSCIENTIST_AGENT_IMAGE:-openscientist-agent:latest}
@@ -108,7 +108,8 @@ services:
       - ${OMP_AUTH_DIR:-/dev/null}:/app/omp-auth
       - ${PHENIX_HOST_PATH:-/dev/null}:/opt/phenix:ro
     networks:
-      openscientist: {}
+      openscientist:
+        aliases: [openscientist-db]      # the database's name for the web and the job containers
       pipeline:
         aliases: [openscientist]
     healthcheck:

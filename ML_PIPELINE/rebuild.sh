@@ -14,8 +14,9 @@ else
 	docker image rm -f $images
 fi
 
-docker system prune -f
-docker system prune -a
+#docker system prune -f
+#docker image prune 
+#docker container prune
 docker compose build $svc 
 docker compose up -d $svc
 

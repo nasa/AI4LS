@@ -18,8 +18,16 @@ services:
       - TABPFN_TOKEN=${TABPFN_TOKEN}
       - HF_TOKEN=${HF_TOKEN}
       - TABPFN_MAX_CONCURRENT=1
+      - TABPFN_DEVICE=auto          # GPU when there's room next to Ollama, else CPU; "cpu" to keep it off the GPU
     volumes:
       - ./tabpfn_service/tabpfn_models:/models  # weights are downloaded once and kept here
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
 
 
 

@@ -6,15 +6,20 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     TABPFN_NO_BROWSER=1 \
     TABPFN_MODEL_CACHE_DIR=/models/tabpfn \
-    HF_HOME=/models/huggingface
+    HF_HOME=/models/huggingface \
+    TABPFN_DEVICE=auto
+# No PYTORCH_CUDA_ALLOC_CONF=expandable_segments: it needs CUDA virtual-memory calls that the VM's
+# virtual GPU (GRID A100X) rejects with "CUDA driver error: operation not supported".
 
 WORKDIR /app
 
-# PyTorch: the CPU-only build (much smaller). On x86_64 it comes from PyTorch's CPU index; on ARM
-# (Apple Silicon) the plain PyPI wheel is already CPU-only. Docker on a Mac can't use the Apple GPU.
+# PyTorch with CUDA, so TabPFN can use the GPU it shares with Ollama (it falls back to the CPU when
+# there's no GPU or not enough free GPU memory). TORCH_VARIANT=cpu builds the much smaller CPU-only
+# image instead. On ARM (Apple Silicon) the plain PyPI wheel is used: Docker on a Mac has no GPU.
+ARG TORCH_VARIANT=cu126
 RUN pip install --upgrade pip && \
     if [ "$(uname -m)" = "x86_64" ]; then \
-        pip install torch --index-url https://download.pytorch.org/whl/cpu; \
+        pip install torch --index-url "https://download.pytorch.org/whl/${TORCH_VARIANT}"; \
     else \
         pip install torch; \
     fi

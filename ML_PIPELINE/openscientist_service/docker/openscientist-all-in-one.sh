@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Entry point of the single OpenScientist container. Replaces the five compose services:
-#   openscientist-postgres      -> PostgreSQL 18, listening on 127.0.0.1 only, as user postgres
+#   openscientist-postgres      -> PostgreSQL 18, as user postgres; logins from loopback and openscientist-net only
 #   openscientist-db-bootstrap  -> bootstrap.sql (logins and passwords), every start
 #   openscientist-migrate       -> alembic upgrade head, every start
 #   openscientist-launcher      -> python -m openscientist_launcher, as root (it holds the Docker socket)
@@ -45,17 +45,30 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
     --auth-local=scram-sha-256 --auth-host=scram-sha-256 --locale=en_US.UTF-8 --encoding=UTF8
   rm -f "$pw"; fresh=1
 fi
-# Password logins only, also on loopback (the stock postgres image trusted 127.0.0.1).
-cat > "$PGDATA/pg_hba.conf" <<'HBA'
+# Who may log in: loopback (bootstrap, migrations) and OpenScientist's own network, where the web
+# (through openscientist-db) and the per-job agent containers connect. Not the pipeline's network,
+# which this container is also on. Password logins only (the stock postgres image trusted 127.0.0.1).
+JOB_NET="${LAUNCHER_NETWORK:-openscientist-net}"
+JOB_SUBNET="$(curl -fs --unix-socket /var/run/docker.sock "http://localhost/networks/$JOB_NET" 2>/dev/null \
+  | python -c 'import json,sys; print(json.load(sys.stdin)["IPAM"]["Config"][0]["Subnet"])' 2>/dev/null || true)"
+if [ -n "$JOB_SUBNET" ]; then
+  log "database logins allowed from loopback and $JOB_NET ($JOB_SUBNET)"
+  NET_LINE="host  all all $JOB_SUBNET scram-sha-256"
+else
+  log "WARNING: could not read the subnet of $JOB_NET; allowing logins from every network this container is on"
+  NET_LINE="host  all all samenet scram-sha-256"
+fi
+cat > "$PGDATA/pg_hba.conf" <<HBA
 local all all              scram-sha-256
 host  all all 127.0.0.1/32 scram-sha-256
 host  all all ::1/128      scram-sha-256
+$NET_LINE
 HBA
 chown postgres:postgres "$PGDATA/pg_hba.conf"; chmod 600 "$PGDATA/pg_hba.conf"
 
 # started directly (not through a shell function), so $! is postgres itself and signals reach it
 setpriv --reuid postgres --regid postgres --init-groups \
-  "$PGBIN/postgres" -D "$PGDATA" -c listen_addresses=127.0.0.1 -c port=5432 &
+  "$PGBIN/postgres" -D "$PGDATA" -c listen_addresses='*' -c port=5432 &
 PG_PID=$!
 for _ in $(seq 1 120); do
   kill -0 "$PG_PID" 2>/dev/null || { PG_PID=; log "postgres exited during start (see above)"; exit 1; }
