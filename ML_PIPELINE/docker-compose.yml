@@ -9,6 +9,41 @@ include:
 
 services:
 
+  # Local LLM server for OpenScientist (gpt-oss:20b). OpenScientist reaches it at http://172.17.0.1:11434/v1
+  ollama:
+    image: ollama/ollama
+    container_name: ollama
+    ports:
+      - "172.17.0.1:11434:11434"    # Docker bridge address only, so it is not reachable from outside the machine
+    volumes:
+      - ollama:/root/.ollama        # downloaded models
+    environment:
+      - OLLAMA_CONTEXT_LENGTH=65536 # keep equal to OPENSCIENTIST_MODEL_CONTEXT_TOKENS
+      - OLLAMA_KEEP_ALIVE=-1        # keep the model loaded once it has been used
+      - OLLAMA_NUM_PARALLEL=1       # working memory for one request at a time, to leave room for TabPFN
+      - OLLAMA_FLASH_ATTENTION=1
+      - OLLAMA_KV_CACHE_TYPE=q8_0
+    networks:
+      - ml-pipeline-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
   tabpfn_service:
     build: ./tabpfn_service
     container_name: ml-pipeline-tabpfn
@@ -166,6 +201,11 @@ services:
         max-size: "10m"
         max-file: "3"
 
+
+volumes:
+  ollama:
+    external: true                  # the existing volume that already holds gpt-oss:20b
+    name: ollama
 
 #volumes:
 #  dataset-storage:
